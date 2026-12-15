@@ -131,54 +131,22 @@ const courtsGridClass = computed(() => {
   return 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
 })
 
+const isMatchSubmitting = (matchId: string) => matchmakingStore.submittingMatchIds.has(matchId)
+
 function resolvePlayersFromBundle(stackType: StackType): SessionPlayer[] {
-  const bundle = activeBundle.value as unknown as {
-    players?: SessionPlayer[]
-    stacks?: Partial<Record<StackType, string[]>>
-  } | null
-  if (!bundle) return []
-
-  const byId = matchmakingStore.playersById
-  const stackIds = bundle.stacks?.[stackType]
-  if (Array.isArray(stackIds)) {
-    return stackIds
-      .map((id) => byId[id])
-      .filter((p): p is SessionPlayer => Boolean(p))
+  // Use the store's derived stacks. Falling back to bundle.players here caused
+  // every player to appear in every stack when the bundle had no `stacks` field.
+  switch (stackType) {
+    case 'waiting':
+      return matchmakingStore.waitingQueue
+    case 'winners':
+      return matchmakingStore.winnersStack
+    case 'losers':
+      return matchmakingStore.losersStack
   }
-
-  return bundle.players ?? []
 }
 
-const inactivePlayers = computed<SessionPlayer[]>(() => {
-  const bundle = activeBundle.value as unknown as {
-    players?: SessionPlayer[]
-    inactivePlayerIds?: string[]
-  } | null
-  if (!bundle) return []
-
-  const byId = matchmakingStore.playersById
-  if (Array.isArray(bundle.inactivePlayerIds)) {
-    return bundle.inactivePlayerIds
-      .map((id) => byId[id])
-      .filter((p): p is SessionPlayer => Boolean(p))
-  }
-
-  const inactiveSet = new Set(inactivePlayersListFallback(bundle))
-  return (bundle.players ?? []).filter((p) => inactiveSet.has(p.id))
-})
-
-function inactivePlayersListFallback(bundle: {
-  players?: SessionPlayer[]
-  stacks?: Record<string, string[]>
-}): string[] {
-  const rawInactive = bundle.stacks?.inactive
-  return Array.isArray(rawInactive) ? rawInactive : []
-}
-
-const availablePlayers = computed<SessionPlayer[]>(() => {
-  const inactiveIds = new Set(inactivePlayers.value.map((p) => p.id))
-  return (activeBundle.value?.players ?? []).filter((p) => !inactiveIds.has(p.id))
-})
+const inactivePlayers = computed<SessionPlayer[]>(() => matchmakingStore.inactivePlayers)
 
 function matchForCourt(courtNum: number): MatchRecord | null {
   return matchmakingStore.activeMatches.find((m) => m.courtNumber === courtNum) ?? null
@@ -760,15 +728,16 @@ async function handleConfirmDestructive() {
               :court-number="courtNum"
               :match="matchForCourt(courtNum)"
               :players-by-id="matchmakingStore.playersById"
-              :available-count="availablePlayers.length"
+              :available-count="matchmakingStore.availablePlayers.length"
               :can-manage="isOrganizer"
               :is-paused-or-ended="isPausedOrEnded"
+              :submitting="matchForCourt(courtNum) ? isMatchSubmitting(matchForCourt(courtNum)!.id) : false"
               class="rounded-3xl border border-white/15 bg-[#1b2a40] p-3.5 shadow-xl sm:rounded-[1.75rem] sm:p-4"
-              @assign="handleAssignSingleCourt(courtNum)"
-              @manual="manualCourtNumber = courtNum"
-              @record-result="
-                (match: MatchRecord, preset: 'team_a' | 'team_b' | 'mixed') =>
-                  (resultModal = { open: true, match, preset })
+              @assign-next="handleAssignSingleCourt"
+              @open-manual-pick="manualCourtNumber = $event"
+              @open-result-modal="
+                (payload: { match: MatchRecord; preset: 'team_a' | 'team_b' | 'mixed' }) =>
+                  (resultModal = { open: true, ...payload })
               "
               @rotate-partners="handleRotatePartners"
               @cancel-match="handleCancelMatch"
@@ -801,6 +770,7 @@ async function handleConfirmDestructive() {
               :can-manage="isOrganizer"
               class="min-w-0 rounded-2xl border border-lime-300/20 bg-[#1b2a40] p-3.5 sm:p-4"
               @move-to-stack="handleMoveToStack"
+              @drop-player="handleMoveToStack"
               @nudge="handleNudge"
               @deactivate="handleDeactivate"
               @reactivate="handleReactivate"
@@ -819,6 +789,7 @@ async function handleConfirmDestructive() {
               :can-manage="isOrganizer"
               class="min-w-0 rounded-2xl border border-white/15 bg-[#1b2a40] p-3.5 sm:p-4"
               @move-to-stack="handleMoveToStack"
+              @drop-player="handleMoveToStack"
               @nudge="handleNudge"
               @deactivate="handleDeactivate"
               @reactivate="handleReactivate"
@@ -837,6 +808,7 @@ async function handleConfirmDestructive() {
               :can-manage="isOrganizer"
               class="min-w-0 rounded-2xl border border-orange-300/20 bg-[#1b2a40] p-3.5 sm:p-4"
               @move-to-stack="handleMoveToStack"
+              @drop-player="handleMoveToStack"
               @nudge="handleNudge"
               @deactivate="handleDeactivate"
               @reactivate="handleReactivate"
@@ -968,7 +940,7 @@ async function handleConfirmDestructive() {
         v-if="session && manualCourtNumber !== null"
         :open="manualCourtNumber !== null"
         :court-number="manualCourtNumber"
-        :available-players="availablePlayers"
+        :available-players="matchmakingStore.availablePlayers"
         :loading="actionLoading"
         @close="manualCourtNumber = null"
         @confirm="handleManualMatchCreate"

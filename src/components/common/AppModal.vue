@@ -6,6 +6,7 @@ interface Props {
   open: boolean
   title: string
   subtitle?: string
+  loading?: boolean
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl'
 }
 
