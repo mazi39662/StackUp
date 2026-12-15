@@ -10,7 +10,6 @@ import {
   Clock3,
   Shuffle,
 } from 'lucide-vue-next'
-import AppButton from '@/components/common/AppButton.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
 
