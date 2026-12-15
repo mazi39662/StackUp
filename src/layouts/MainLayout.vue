@@ -68,10 +68,12 @@ async function handleLogout() {
       <!-- Brand Header -->
       <div class="px-5 py-5 border-b border-white/10">
         <RouterLink to="/dashboard" class="group flex items-center gap-3">
-          <div
-            class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-lime-300 text-slate-950 shadow-[4px_4px_0_#ffffff30] transition-transform group-hover:-rotate-6"
-          >
-            <span class="text-xl font-black">S</span>
+         <div class="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-lime-300 shadow-[4px_4px_0_#ffffff30] transition-transform group-hover:-rotate-6">
+            <img
+              src="/src/assets/logo1.jpeg"
+              alt="STACKUP Logo"
+              class="h-full w-full object-contain"
+            >
           </div>
           <div class="min-w-0 leading-none">
             <span class="block text-lg font-black tracking-tight">

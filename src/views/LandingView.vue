@@ -51,12 +51,21 @@ const features = [
     <header class="relative z-20 border-b border-white/10">
       <div class="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
         <RouterLink to="/" class="group flex items-center gap-3">
-          <div class="grid h-10 w-10 place-items-center rounded-xl bg-lime-300 text-slate-950 shadow-[4px_4px_0_#ffffff30] transition-transform group-hover:-rotate-6">
-            <span class="text-xl font-black">S</span>
+          <div class="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-lime-300 shadow-[4px_4px_0_#ffffff30] transition-transform group-hover:-rotate-6">
+            <img
+              src="/src/assets/logo1.jpeg"
+              alt="STACKUP Logo"
+              class="h-full w-full object-contain"
+            >
           </div>
+
           <div class="leading-none">
-            <span class="block text-lg font-black tracking-tight">STACKUP<span class="text-lime-300">.</span></span>
-            <span class="mt-1 block text-[9px] font-bold uppercase tracking-[0.24em] text-slate-400">Pickleball, in motion</span>
+            <span class="block text-lg font-black tracking-tight">
+              STACKUP<span class="text-lime-300">.</span>
+            </span>
+            <span class="mt-1 block text-[9px] font-bold uppercase tracking-[0.2em] text-slate-400">
+              Where Every Game Stacks Up
+            </span>
           </div>
         </RouterLink>
 
