@@ -9,7 +9,11 @@
   }
 
   body {
-    @apply bg-[#F8FAFC] text-slate-900;
+    @apply bg-[#F4F7F5] text-slate-900;
+  }
+
+  h1, h2, h3 {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   }
 }
 

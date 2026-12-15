@@ -7,7 +7,6 @@ import {
   Swords,
   History,
   Settings,
-  Trophy,
   LogOut,
   UserPlus,
   HardDrive,
@@ -63,17 +62,26 @@ function goRegisterFromGuest() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#F8FAFC] flex flex-col lg:flex-row">
+  <div class="min-h-screen bg-[#F4F7F5] flex flex-col lg:flex-row">
     <!-- Desktop Sidebar -->
     <aside
       class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-[#14213D] text-white z-30"
     >
       <div class="px-5 py-5 flex items-center gap-3 border-b border-white/10">
-        <div class="w-10 h-10 rounded-xl bg-[#16A34A] flex items-center justify-center shrink-0">
-          <Trophy class="w-5 h-5 text-white" />
+        <div class="w-10 h-10 rounded-xl bg-[#16A34A] flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5 text-[#BEF264]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" fill="currentColor" />
+            <circle cx="9" cy="8.5" r="1.4" fill="#14213D" />
+            <circle cx="15" cy="8.5" r="1.4" fill="#14213D" />
+            <circle cx="7.5" cy="13.2" r="1.4" fill="#14213D" />
+            <circle cx="12" cy="12.5" r="1.5" fill="#14213D" />
+            <circle cx="16.5" cy="13.2" r="1.4" fill="#14213D" />
+            <circle cx="10.2" cy="16.8" r="1.3" fill="#14213D" />
+            <circle cx="14.2" cy="16.8" r="1.3" fill="#14213D" />
+          </svg>
         </div>
         <div class="min-w-0">
-          <p class="text-base font-extrabold tracking-tight leading-tight">StackUp</p>
+          <p class="font-display text-base font-extrabold tracking-tight leading-tight">StackUp</p>
           <p class="text-[11px] text-slate-300 truncate">
             {{ activeSessionName || 'No active session' }}
           </p>
