@@ -7,17 +7,13 @@ import {
   MoreHorizontal,
   Pause,
   Play,
-  Plus,
   RotateCcw,
   Settings2,
   Square,
   Undo2,
-  UserCheck,
   UserPlus,
   Zap,
 } from 'lucide-vue-next'
-import AppButton from '@/components/common/AppButton.vue'
-import AppBadge from '@/components/common/AppBadge.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import CourtMatchCard from '@/components/matchmaking/CourtMatchCard.vue'
 import StackColumn from '@/components/matchmaking/StackColumn.vue'
@@ -38,9 +34,12 @@ import { useToast } from '@/composables/useToast'
 import {
   getMatchmakingModeInfo,
   MATCHMAKING_MODES,
+  type MatchmakingModeInfo,
   type MatchmakingStrategy,
   type MatchOutcomeInput,
   type MatchRecord,
+  type MatchWinner,
+  type SessionPlayer,
   type StackingRules,
   type StackType,
 } from '@/types'
@@ -95,7 +94,7 @@ const editModal = ref<{
 const confirmAction = ref<'reset' | 'end' | null>(null)
 const actionLoading = ref(false)
 
-const activeBundle = computed(() => sessionsStore.activeBundle)
+const activeBundle = computed(() => sessionsStore.activeBundle ?? matchmakingStore.bundle)
 const session = computed(() => activeBundle.value?.session ?? null)
 const isPausedOrEnded = computed(
   () => session.value?.status === 'paused' || session.value?.status === 'ended',
@@ -104,6 +103,16 @@ const isPausedOrEnded = computed(
 const activeModeInfo = computed(() =>
   getMatchmakingModeInfo(session.value?.rules.strategy ?? 'standard-stack'),
 )
+
+function modeStrategy(mode: MatchmakingModeInfo): MatchmakingStrategy {
+  const raw = mode as unknown as {
+    strategy?: MatchmakingStrategy
+    id?: MatchmakingStrategy
+    key?: MatchmakingStrategy
+    value?: MatchmakingStrategy
+  }
+  return raw.strategy ?? raw.id ?? raw.key ?? raw.value ?? 'standard-stack'
+}
 
 const lockedPairsCount = computed(() => {
   const players = activeBundle.value?.players ?? []
@@ -122,6 +131,55 @@ const courtsGridClass = computed(() => {
   return 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
 })
 
+function resolvePlayersFromBundle(stackType: StackType): SessionPlayer[] {
+  const bundle = activeBundle.value as unknown as {
+    players?: SessionPlayer[]
+    stacks?: Partial<Record<StackType, string[]>>
+  } | null
+  if (!bundle) return []
+
+  const byId = matchmakingStore.playersById
+  const stackIds = bundle.stacks?.[stackType]
+  if (Array.isArray(stackIds)) {
+    return stackIds
+      .map((id) => byId[id])
+      .filter((p): p is SessionPlayer => Boolean(p))
+  }
+
+  return bundle.players ?? []
+}
+
+const inactivePlayers = computed<SessionPlayer[]>(() => {
+  const bundle = activeBundle.value as unknown as {
+    players?: SessionPlayer[]
+    inactivePlayerIds?: string[]
+  } | null
+  if (!bundle) return []
+
+  const byId = matchmakingStore.playersById
+  if (Array.isArray(bundle.inactivePlayerIds)) {
+    return bundle.inactivePlayerIds
+      .map((id) => byId[id])
+      .filter((p): p is SessionPlayer => Boolean(p))
+  }
+
+  const inactiveSet = new Set(inactivePlayersListFallback(bundle))
+  return (bundle.players ?? []).filter((p) => inactiveSet.has(p.id))
+})
+
+function inactivePlayersListFallback(bundle: {
+  players?: SessionPlayer[]
+  stacks?: Record<string, string[]>
+}): string[] {
+  const rawInactive = bundle.stacks?.inactive
+  return Array.isArray(rawInactive) ? rawInactive : []
+}
+
+const availablePlayers = computed<SessionPlayer[]>(() => {
+  const inactiveIds = new Set(inactivePlayers.value.map((p) => p.id))
+  return (activeBundle.value?.players ?? []).filter((p) => !inactiveIds.has(p.id))
+})
+
 function matchForCourt(courtNum: number): MatchRecord | null {
   return matchmakingStore.activeMatches.find((m) => m.courtNumber === courtNum) ?? null
 }
@@ -130,6 +188,14 @@ const recentCompleted = computed(() => matchmakingStore.completedMatches.slice(0
 
 function playerNames(ids: [string, string]): string {
   return ids.map((id) => matchmakingStore.playersById[id]?.name || 'Player').join(' + ')
+}
+
+function outcomeLabel(match: MatchRecord): string {
+  const winner: MatchWinner | undefined = match.winner
+  if (winner === 'team_a') return 'A Won'
+  if (winner === 'team_b') return 'B Won'
+  if (winner === 'mixed') return 'Mixed'
+  return 'Completed'
 }
 
 async function handleFillAllCourts() {
@@ -193,7 +259,7 @@ async function handleConfirmResult(payload: { matchId: string; outcome: MatchOut
   }
 }
 
-async function handleEditResult(payload: { matchId: string; outcome: MatchOutcomeInput }) {
+async function handleSaveEditedResult(payload: { matchId: string; outcome: MatchOutcomeInput }) {
   actionLoading.value = true
   try {
     await matchmakingStore.updateCompletedMatchResult(payload.matchId, payload.outcome)
@@ -423,673 +489,545 @@ async function handleConfirmDestructive() {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Empty State if no session: Open Pickleball Court Preview -->
-    <div
-      v-if="!session || !activeBundle"
-      class="court-apron rounded-3xl p-5 sm:p-8 shadow-lg border border-emerald-900/30"
-    >
+  <div
+    class="min-h-screen bg-[#101a2b] text-white selection:bg-lime-300 selection:text-slate-950"
+    style="background-image: radial-gradient(#ffffff14 1px, transparent 1px); background-size: 22px 22px;"
+  >
+    <div class="mx-auto max-w-7xl space-y-5 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-6 lg:px-8">
+      <!-- Empty State: No Active Session -->
       <div
-        class="relative border-2 border-white/95 rounded-[3px] min-h-[300px] sm:min-h-[340px] flex overflow-hidden shadow-xl"
+        v-if="!session || !activeBundle"
+        class="relative overflow-hidden rounded-3xl border border-white/15 bg-[#1b2a40] p-5 shadow-[0_30px_100px_#0008] sm:rounded-[2rem] sm:p-10"
       >
-        <!-- Left Service Courts -->
-        <div class="court-service-surface flex-1 grid grid-rows-2 divide-y-2 divide-white/95">
-          <div />
-          <div />
-        </div>
-        <!-- Left Kitchen / NVZ -->
-        <div
-          class="court-kitchen-surface w-12 sm:w-20 border-l-2 border-white/95 flex items-center justify-center"
-        >
-          <span
-            class="-rotate-90 text-[10px] font-black uppercase tracking-[0.25em] text-white/30 whitespace-nowrap select-none"
-          >
-            Kitchen · NVZ
-          </span>
-        </div>
-        <!-- Center Net -->
-        <div class="w-2.5 court-net-mesh border-x border-white/90 relative z-10" />
-        <!-- Right Kitchen / NVZ -->
-        <div
-          class="court-kitchen-surface w-12 sm:w-20 border-r-2 border-white/95 flex items-center justify-center"
-        >
-          <span
-            class="rotate-90 text-[10px] font-black uppercase tracking-[0.25em] text-white/30 whitespace-nowrap select-none"
-          >
-            Kitchen · NVZ
-          </span>
-        </div>
-        <!-- Right Service Courts -->
-        <div class="court-service-surface flex-1 grid grid-rows-2 divide-y-2 divide-white/95">
-          <div />
-          <div />
-        </div>
+        <div class="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-lime-300/10 blur-3xl" />
+        <div class="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl" />
 
-        <!-- Centered CTA Card over the Court -->
-        <div class="absolute inset-0 z-20 flex items-center justify-center p-4 bg-slate-950/20">
-          <div
-            class="w-full max-w-md rounded-2xl bg-white/95 backdrop-blur-md border border-white shadow-2xl p-6 text-center"
-          >
-            <div
-              class="w-12 h-12 rounded-2xl bg-[#0F1D33] text-[#BEF264] flex items-center justify-center mx-auto mb-3 shadow-sm"
-            >
-              <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" fill="currentColor" />
-                <circle cx="9" cy="8.5" r="1.4" fill="#0F1D33" />
-                <circle cx="15" cy="8.5" r="1.4" fill="#0F1D33" />
-                <circle cx="7.5" cy="13.2" r="1.4" fill="#0F1D33" />
-                <circle cx="12" cy="12.5" r="1.5" fill="#0F1D33" />
-                <circle cx="16.5" cy="13.2" r="1.4" fill="#0F1D33" />
-                <circle cx="10.2" cy="16.8" r="1.3" fill="#0F1D33" />
-                <circle cx="14.2" cy="16.8" r="1.3" fill="#0F1D33" />
-              </svg>
-            </div>
-            <h2 class="text-lg font-extrabold text-[#14213D]">Courts are Open</h2>
-            <p class="text-sm text-slate-600 mt-1.5">
-              Create a pickleball stacking session to open courts, manage sideline paddle racks,
-              and track live match results.
+        <div class="relative grid items-center gap-7 lg:grid-cols-[1.1fr_0.9fr] lg:gap-8">
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-[0.3em] text-lime-300">
+              STACKUP. LIVE DECK
             </p>
-            <div class="mt-5 flex justify-center">
-              <AppButton variant="winner" size="lg" @click="showCreateSession = true">
-                <Plus class="w-4 h-4" />
-                <span>Create Session</span>
-              </AppButton>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+            <h1 class="mt-3 text-3xl font-black uppercase leading-[0.95] tracking-tight sm:text-5xl">
+              No active session <span class="text-lime-300">on court.</span>
+            </h1>
+            <p class="mt-4 max-w-lg text-sm leading-6 text-slate-300 sm:text-base">
+              Spin up a session with your courts, pick a stacking rotation, and start racking paddles in seconds.
+            </p>
 
-    <template v-else>
-      <!-- TOP SECTION: Clean, Simple Session Bar -->
-      <div
-        class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-visible"
-      >
-        <!-- Fun Pickleball Accent Bar -->
-        <div
-          class="h-1.5 w-full rounded-t-2xl bg-gradient-to-r from-[#16A34A] via-[#A3E635] to-[#2563EB]"
-        />
-
-        <div class="p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-          <!-- Session Title + Simple Inline Stats -->
-          <div class="flex items-center gap-3 min-w-0">
-            <div
-              class="w-11 h-11 rounded-2xl bg-[#0F1D33] flex items-center justify-center shrink-0 shadow-sm"
-            >
-              <svg
-                class="w-6 h-6 text-[#BEF264]"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10" fill="currentColor" />
-                <circle cx="9" cy="8.5" r="1.4" fill="#0F1D33" />
-                <circle cx="15" cy="8.5" r="1.4" fill="#0F1D33" />
-                <circle cx="7.5" cy="13.2" r="1.4" fill="#0F1D33" />
-                <circle cx="12" cy="12.5" r="1.5" fill="#0F1D33" />
-                <circle cx="16.5" cy="13.2" r="1.4" fill="#0F1D33" />
-                <circle cx="10.2" cy="16.8" r="1.3" fill="#0F1D33" />
-                <circle cx="14.2" cy="16.8" r="1.3" fill="#0F1D33" />
-              </svg>
-            </div>
-
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <h1 class="text-lg sm:text-xl font-extrabold text-[#14213D] tracking-tight truncate">
-                  {{ session.sessionName }}
-                </h1>
-                <span
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0"
-                  :class="
-                    session.status === 'active'
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : session.status === 'paused'
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-slate-100 text-slate-600'
-                  "
-                >
-                  <span
-                    class="w-1.5 h-1.5 rounded-full"
-                    :class="
-                      session.status === 'active'
-                        ? 'bg-emerald-500 animate-pulse'
-                        : session.status === 'paused'
-                          ? 'bg-amber-500'
-                          : 'bg-slate-400'
-                    "
-                  />
-                  {{
-                    session.status === 'active'
-                      ? `Round ${session.currentRound}`
-                      : session.status === 'paused'
-                        ? 'Paused'
-                        : 'Ended'
-                  }}
-                </span>
-              </div>
-              <p class="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-                {{ session.numberOfCourts }}
-                {{ session.numberOfCourts === 1 ? 'Court' : 'Courts' }}
-                <span class="mx-1 text-slate-300">·</span>
-                {{ activeBundle.players.length }} Players
-                <span class="mx-1 text-slate-300">·</span>
-                {{ matchmakingStore.completedMatches.length }}
-                {{ matchmakingStore.completedMatches.length === 1 ? 'Game' : 'Games' }} played
-              </p>
-            </div>
-          </div>
-
-          <!-- Clean Primary Actions + More Menu -->
-          <div v-if="isOrganizer" class="flex items-center gap-2 shrink-0">
-            <AppButton
-              variant="winner"
-              size="sm"
-              class="flex-1 sm:flex-none"
-              :disabled="
-                isPausedOrEnded ||
-                matchmakingStore.openCourtNumbers.length === 0 ||
-                matchmakingStore.availablePlayers.length < 4
-              "
-              @click="handleFillAllCourts"
-            >
-              <Zap class="w-4 h-4" />
-              <span>Fill Courts</span>
-            </AppButton>
-
-            <AppButton
-              variant="outline"
-              size="sm"
-              class="flex-1 sm:flex-none"
-              :disabled="session.status === 'ended'"
-              @click="showAddPlayer = true"
-            >
-              <UserPlus class="w-4 h-4" />
-              <span>Add Player</span>
-            </AppButton>
-
-            <button
-              v-if="matchmakingStore.canUndoLastResult"
-              type="button"
-              title="Undo last match result"
-              class="inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-[#14213D] transition-colors"
-              @click="handleUndoLastResult"
-            >
-              <Undo2 class="w-4 h-4" />
-            </button>
-
-            <!-- Compact Session Options Dropdown -->
-            <div ref="sessionMenuRef" class="relative">
+            <div class="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <button
                 type="button"
-                title="More session options"
-                class="inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-[#14213D] transition-colors"
-                :class="showSessionMenu ? 'bg-slate-100 text-[#14213D] border-slate-300' : ''"
-                @click.stop="showSessionMenu = !showSessionMenu"
+                class="inline-flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-xl bg-lime-300 px-6 py-3.5 text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_6px_0_#84a91f] transition hover:translate-y-0.5 hover:bg-lime-200 active:translate-y-[6px] active:shadow-none sm:w-auto"
+                @click="showCreateSession = true"
               >
-                <MoreHorizontal class="w-4 h-4" />
+                <Zap class="h-4 w-4" />
+                Start new session
               </button>
-
-              <div
-                v-if="showSessionMenu"
-                class="absolute right-0 mt-2 w-52 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-40"
+              <RouterLink
+                to="/history"
+                class="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/20 px-5 py-3.5 text-xs font-black uppercase tracking-wider text-white transition hover:border-white/40 hover:bg-white/5 sm:w-auto"
               >
-                <button
-                  type="button"
-                  :disabled="activeBundle.players.length < 2"
-                  class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 disabled:opacity-40"
-                  @click="
-                    () => {
-                      showSessionMenu = false
-                      switchPreselectedId = null
-                      showSwitchModal = true
-                    }
-                  "
-                >
-                  <ArrowLeftRight class="w-4 h-4 text-slate-400" />
-                  <span>Switch Players</span>
-                </button>
-
-                <button
-                  type="button"
-                  class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
-                  @click="
-                    () => {
-                      showSessionMenu = false
-                      showRulesModal = true
-                    }
-                  "
-                >
-                  <Settings2 class="w-4 h-4 text-slate-400" />
-                  <span>Stacking Rules</span>
-                </button>
-
-                <button
-                  type="button"
-                  :disabled="activeBundle.players.length < 2"
-                  class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 disabled:opacity-40"
-                  @click="
-                    () => {
-                      showSessionMenu = false
-                      showLockPartnersModal = true
-                    }
-                  "
-                >
-                  <Lock class="w-4 h-4 text-slate-400" />
-                  <span>Locked Partner Pairs</span>
-                </button>
-
-                <button
-                  type="button"
-                  class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
-                  @click="
-                    () => {
-                      showSessionMenu = false
-                      handleTogglePause()
-                    }
-                  "
-                >
-                  <Pause v-if="session.status === 'active'" class="w-4 h-4 text-slate-400" />
-                  <Play v-else class="w-4 h-4 text-emerald-600" />
-                  <span>{{ session.status === 'active' ? 'Pause Session' : 'Resume Session' }}</span>
-                </button>
-
-                <div class="my-1 border-t border-slate-100" />
-
-                <button
-                  type="button"
-                  class="w-full px-3.5 py-2 text-left text-xs font-semibold text-amber-700 hover:bg-amber-50 flex items-center gap-2.5"
-                  @click="
-                    () => {
-                      showSessionMenu = false
-                      confirmAction = 'reset'
-                    }
-                  "
-                >
-                  <RotateCcw class="w-4 h-4" />
-                  <span>Reset Session</span>
-                </button>
-
-                <button
-                  v-if="session.status !== 'ended'"
-                  type="button"
-                  class="w-full px-3.5 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2.5"
-                  @click="
-                    () => {
-                      showSessionMenu = false
-                      confirmAction = 'end'
-                    }
-                  "
-                >
-                  <Square class="w-4 h-4" />
-                  <span>End Session</span>
-                </button>
-              </div>
+                View past sessions
+              </RouterLink>
             </div>
           </div>
-        </div>
 
-        <!-- Active Matchmaking Mode Bar -->
-        <div
-          class="px-4 sm:px-5 py-2.5 bg-slate-50/90 border-t border-slate-100 rounded-b-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-        >
-          <div class="flex flex-wrap items-center gap-2 min-w-0">
-            <span
-              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#14213D] text-[#BEF264] text-[11px] font-extrabold uppercase tracking-wider shrink-0"
-            >
-              Mode: {{ activeModeInfo.label }}
-            </span>
-            <span class="text-xs text-slate-600 truncate">
-              {{ activeModeInfo.description }}
-            </span>
-          </div>
-
-          <div v-if="isOrganizer && session.status !== 'ended'" class="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              :disabled="activeBundle.players.length < 2"
-              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-40"
-              :class="
-                lockedPairsCount > 0
-                  ? 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-              "
-              @click="showLockPartnersModal = true"
-            >
-              <Lock class="w-3.5 h-3.5" />
-              <span>
-                {{ lockedPairsCount > 0 ? `${lockedPairsCount} Locked Pair${lockedPairsCount === 1 ? '' : 's'}` : 'Lock Pair' }}
+          <!-- Stylized Court Preview -->
+          <div class="relative rounded-2xl border-[4px] border-white/90 bg-[#168b70] p-3.5 shadow-xl sm:p-4">
+            <div class="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:gap-3">
+              <div class="rounded-xl border-2 border-white/70 bg-[#b9ed63] p-3 text-slate-950">
+                <p class="text-[9px] font-black uppercase tracking-[0.2em]">Court 01 · Ready</p>
+                <p class="mt-1 text-xs font-black">Team A vs Team B</p>
+              </div>
+              <div class="rounded-xl border-2 border-white/70 bg-[#f7a65b] p-3 text-slate-950">
+                <p class="text-[9px] font-black uppercase tracking-[0.2em]">Rotation</p>
+                <p class="mt-1 truncate text-xs font-black">{{ activeModeInfo.label }}</p>
+              </div>
+            </div>
+            <div class="my-3 flex items-center justify-center">
+              <div class="h-0.5 w-full bg-white/80" />
+              <span class="mx-2 shrink-0 rounded-full border-2 border-white bg-lime-300 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-slate-950">
+                Kitchen · NVZ
               </span>
-            </button>
-
-            <label for="matchmaking-mode-select" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Switch Mode
-            </label>
-            <select
-              id="matchmaking-mode-select"
-              :value="session.rules.strategy"
-              class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-[#14213D] focus:outline-none focus:ring-2 focus:ring-[#14213D]/20"
-              @change="handleQuickModeChange(($event.target as HTMLSelectElement).value as MatchmakingStrategy)"
-            >
-              <option v-for="m in MATCHMAKING_MODES" :key="m.value" :value="m.value">
-                {{ m.label }}
-              </option>
-            </select>
+              <div class="h-0.5 w-full bg-white/80" />
+            </div>
+            <p class="text-center text-[10px] font-black uppercase tracking-[0.22em] text-white/85">
+              Open play · Paddle racks standing by
+            </p>
           </div>
         </div>
       </div>
 
-      <!-- MAIN SECTION: Pickleball Courts -->
-      <section
-        class="court-complex-bg rounded-3xl p-4 sm:p-5 shadow-md border border-emerald-950/30 space-y-4"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-base sm:text-lg font-extrabold text-white tracking-tight flex items-center gap-2">
-            <span>Courts</span>
-            <span
-              class="px-2.5 py-0.5 rounded-full bg-white/15 text-[#BEF264] text-xs font-bold"
-            >
-              {{ matchmakingStore.activeMatches.length }} of {{ session.numberOfCourts }} playing
-            </span>
-          </h2>
-        </div>
-
-        <div class="grid gap-4 sm:gap-5" :class="courtsGridClass">
-          <CourtMatchCard
-            v-for="courtNum in courtNumbers"
-            :key="courtNum"
-            :court-number="courtNum"
-            :match="matchForCourt(courtNum)"
-            :players-by-id="matchmakingStore.playersById"
-            :available-count="matchmakingStore.availablePlayers.length"
-            :can-manage="isOrganizer && session.status !== 'ended'"
-            :is-paused-or-ended="isPausedOrEnded"
-            :strategy="session.rules.strategy"
-            :submitting="
-              Boolean(
-                matchForCourt(courtNum) &&
-                  matchmakingStore.submittingMatchIds.has(matchForCourt(courtNum)!.id),
-              )
-            "
-            @assign-next="handleAssignSingleCourt"
-            @open-manual-pick="manualCourtNumber = $event"
-            @open-result-modal="
-              (p) => {
-                resultModal = { open: true, match: p.match, preset: p.preset }
-              }
-            "
-            @rotate-partners="handleRotatePartners"
-            @cancel-match="handleCancelMatch"
-            @open-switch-from-player="
-              (pid) => {
-                switchPreselectedId = pid
-                showSwitchModal = true
-              }
-            "
-            @drop-player-on-slot="handleDropOnCourtSlot"
-          />
-        </div>
-      </section>
-
-      <!-- BOTTOM SECTION: Simple, Fun Paddle Racks -->
-      <section class="space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <h2 class="text-base sm:text-lg font-extrabold text-[#14213D] tracking-tight">
-              Paddle Racks
-            </h2>
-            <span
-              class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold"
-            >
-              {{ matchmakingStore.availablePlayers.length }} ready
-            </span>
-          </div>
-          <p class="text-xs text-slate-400 hidden sm:block">
-            Drag players or tap ⋯ to move
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <StackColumn
-            title="Winners"
-            subtitle="Won last game"
-            stack="winners"
-            :players="matchmakingStore.winnersStack"
-            :can-manage="isOrganizer && session.status !== 'ended'"
-            @drop-player="handleMoveToStack"
-            @move-to-stack="handleMoveToStack"
-            @nudge="handleNudge"
-            @switch-player="
-              (pid) => {
-                switchPreselectedId = pid
-                showSwitchModal = true
-              }
-            "
-            @deactivate="handleDeactivate"
-          />
-
-          <StackColumn
-            title="Losers"
-            subtitle="Ready for rematch"
-            stack="losers"
-            :players="matchmakingStore.losersStack"
-            :can-manage="isOrganizer && session.status !== 'ended'"
-            @drop-player="handleMoveToStack"
-            @move-to-stack="handleMoveToStack"
-            @nudge="handleNudge"
-            @switch-player="
-              (pid) => {
-                switchPreselectedId = pid
-                showSwitchModal = true
-              }
-            "
-            @deactivate="handleDeactivate"
-          />
-
-          <StackColumn
-            title="Waiting"
-            subtitle="Up next in line"
-            stack="waiting"
-            :players="matchmakingStore.waitingQueue"
-            :can-manage="isOrganizer && session.status !== 'ended'"
-            @drop-player="handleMoveToStack"
-            @move-to-stack="handleMoveToStack"
-            @nudge="handleNudge"
-            @switch-player="
-              (pid) => {
-                switchPreselectedId = pid
-                showSwitchModal = true
-              }
-            "
-            @deactivate="handleDeactivate"
-          />
-        </div>
-      </section>
-
-      <!-- Courtside Bench / Inactive Players -->
-      <section
-        v-if="matchmakingStore.inactivePlayers.length > 0"
-        class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs"
-      >
-        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2.5">
-          Courtside Bench · Sitting Out ({{ matchmakingStore.inactivePlayers.length }})
-        </h3>
-        <div class="flex flex-wrap gap-2">
-          <div
-            v-for="p in matchmakingStore.inactivePlayers"
-            :key="p.id"
-            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 text-sm font-semibold text-slate-700"
-          >
-            <span>{{ p.name }}</span>
-            <button
-              v-if="isOrganizer"
-              type="button"
-              class="inline-flex items-center gap-1 text-xs font-bold text-[#16A34A] hover:underline"
-              @click="handleReactivate(p.id)"
-            >
-              <UserCheck class="w-3.5 h-3.5" />
-              <span>Rejoin</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Recent Completed Results with Quick Edit & Undo -->
-      <section
-        v-if="recentCompleted.length > 0"
-        class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"
-      >
-        <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
-          <h3 class="text-sm font-extrabold text-[#14213D] uppercase tracking-wide">
-            Recent Match Results
-          </h3>
-          <button
-            v-if="isOrganizer && matchmakingStore.canUndoLastResult"
-            type="button"
-            class="inline-flex items-center gap-1.5 text-xs font-bold text-[#14213D] hover:underline"
-            @click="handleUndoLastResult"
-          >
-            <Undo2 class="w-3.5 h-3.5" />
-            <span>Undo Last Result</span>
-          </button>
-        </div>
-
-        <div class="divide-y divide-slate-100">
-          <div
-            v-for="m in recentCompleted"
-            :key="m.id"
-            class="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"
-          >
+      <!-- Active Session Workspace -->
+      <template v-else>
+        <!-- Session Command Header -->
+        <section class="rounded-3xl border border-white/15 bg-[#1b2a40] p-4 shadow-[0_24px_80px_#0007] sm:rounded-[2rem] sm:p-6">
+          <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs font-bold text-slate-500">
-                  Court {{ m.courtNumber }} · R{{ m.roundNumber }}
+              
+                <span class="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-sky-300">
+                  {{ activeModeInfo.label }}
                 </span>
-                <AppBadge
-                  :variant="m.winner === 'mixed' ? 'waiting' : 'winner'"
+                <span
+                  v-if="lockedPairsCount > 0"
+                  class="inline-flex items-center gap-1 rounded-full border border-fuchsia-300/30 bg-fuchsia-300/10 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-fuchsia-300"
                 >
-                  {{
-                    m.winner === 'team_a'
-                      ? 'Team A Won'
-                      : m.winner === 'team_b'
-                        ? 'Team B Won'
-                        : 'Mixed Result'
-                  }}
-                </AppBadge>
-                <span class="text-xs text-slate-400">{{ formatShortTime(m.completedAt) }}</span>
+                  <Lock class="h-3 w-3" />
+                  {{ lockedPairsCount }} Locked {{ lockedPairsCount === 1 ? 'Pair' : 'Pairs' }}
+                </span>
               </div>
-              <p class="text-xs sm:text-sm text-slate-700 mt-1">
-                <span :class="m.winner === 'team_a' ? 'font-bold text-[#16A34A]' : ''">
-                  {{ playerNames(m.teamAPlayerIds) }}
+
+              <h1 class="mt-2 flex flex-wrap items-baseline gap-2 text-2xl font-black uppercase tracking-tight sm:text-4xl">
+                <span>{{ session.sessionName }}</span>
+                <span class="text-xs font-bold uppercase tracking-widest text-slate-400">
+                  {{ session.numberOfCourts }} {{ session.numberOfCourts === 1 ? 'Court' : 'Courts' }}
                 </span>
-                <span class="text-slate-400 mx-1.5">vs</span>
-                <span :class="m.winner === 'team_b' ? 'font-bold text-[#16A34A]' : ''">
-                  {{ playerNames(m.teamBPlayerIds) }}
-                </span>
-              </p>
+              </h1>
             </div>
 
-            <AppButton
-              v-if="isOrganizer"
-              variant="outline"
-              size="sm"
-              @click="editModal = { open: true, match: m }"
-            >
-              <Edit3 class="w-3.5 h-3.5" />
-              <span>Edit Result</span>
-            </AppButton>
+            <!-- Primary Organizer Controls (Mobile-first grid, flex on sm+) -->
+            <div v-if="isOrganizer" class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <button
+                type="button"
+                class="col-span-2 inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-lime-300 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_4px_0_#84a91f] transition hover:translate-y-0.5 hover:bg-lime-200 active:translate-y-[4px] active:shadow-none disabled:opacity-40 sm:col-span-1"
+                :disabled="isPausedOrEnded"
+                @click="handleFillAllCourts"
+              >
+                <Zap class="h-4 w-4 shrink-0" />
+                <span>Fill open courts</span>
+              </button>
+
+              <button
+                type="button"
+                class="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:border-lime-300/50 hover:bg-white/15"
+                @click="showAddPlayer = true"
+              >
+                <UserPlus class="h-4 w-4 shrink-0 text-lime-300" />
+                <span>Add player</span>
+              </button>
+
+              <button
+                type="button"
+                class="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:border-sky-300/50 hover:bg-white/15 disabled:opacity-40"
+                :disabled="activeBundle.players.length < 2"
+                @click="
+                  switchPreselectedId = null;
+                  showSwitchModal = true
+                "
+              >
+                <ArrowLeftRight class="h-4 w-4 shrink-0 text-sky-300" />
+                <span>Switch</span>
+              </button>
+
+              <button
+                type="button"
+                class="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:border-fuchsia-300/50 hover:bg-white/15"
+                @click="showLockPartnersModal = true"
+              >
+                <Lock class="h-4 w-4 shrink-0 text-fuchsia-300" />
+                <span>Pairs</span>
+              </button>
+
+              <div class="col-span-2 flex items-center gap-2 sm:col-span-1">
+                <button
+                  type="button"
+                  class="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:border-orange-300/50 hover:bg-white/15 sm:flex-initial"
+                  @click="showRulesModal = true"
+                >
+                  <Settings2 class="h-4 w-4 shrink-0 text-orange-300" />
+                  <span>Rules</span>
+                </button>
+
+                <!-- Overflow Session Menu -->
+                <div ref="sessionMenuRef" class="relative shrink-0">
+                  <button
+                    type="button"
+                    class="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white transition hover:bg-white/20"
+                    aria-label="More session actions"
+                    @click.stop="showSessionMenu = !showSessionMenu"
+                  >
+                    <MoreHorizontal class="h-4 w-4" />
+                  </button>
+
+                  <div
+                    v-if="showSessionMenu"
+                    class="absolute right-0 z-30 mt-2 w-56 rounded-2xl border border-white/15 bg-[#101a2b] p-1.5 shadow-2xl"
+                  >
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                      @click="
+                        showSessionMenu = false;
+                        handleTogglePause()
+                      "
+                    >
+                      <component :is="session.status === 'active' ? Pause : Play" class="h-4 w-4 text-lime-300" />
+                      {{ session.status === 'active' ? 'Pause session' : 'Resume session' }}
+                    </button>
+
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-slate-200 transition hover:bg-white/10 disabled:opacity-40"
+                      :disabled="matchmakingStore.completedMatches.length === 0"
+                      @click="
+                        showSessionMenu = false;
+                        handleUndoLastResult()
+                      "
+                    >
+                      <Undo2 class="h-4 w-4 text-sky-300" />
+                      Undo last result
+                    </button>
+
+                    <div class="my-1 border-t border-white/10" />
+
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-orange-300 transition hover:bg-orange-400/10"
+                      @click="
+                        showSessionMenu = false;
+                        confirmAction = 'reset'
+                      "
+                    >
+                      <RotateCcw class="h-4 w-4" />
+                      Reset session racks
+                    </button>
+
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-rose-300 transition hover:bg-rose-400/10"
+                      @click="
+                        showSessionMenu = false;
+                        confirmAction = 'end'
+                      "
+                    >
+                      <Square class="h-4 w-4" />
+                      End session
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
-    </template>
 
-    <!-- Modals -->
-    <RecordResultModal
-      v-if="session"
-      :open="resultModal.open"
-      :match="resultModal.match"
-      :preset="resultModal.preset"
-      :players-by-id="matchmakingStore.playersById"
-      :rules="session.rules"
-      :loading="actionLoading"
-      @close="resultModal.open = false"
-      @confirm="handleConfirmResult"
-    />
+          <!-- Responsive Stacking Style Strip (Horizontal scroll rail on mobile, wrap on sm+) -->
+          <div v-if="isOrganizer" class="mt-4 border-t border-white/10 pt-4 sm:mt-5">
+            <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <span class="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400 sm:mr-1">
+                Stacking style:
+              </span>
 
-    <EditResultModal
-      v-if="session"
-      :open="editModal.open"
-      :match="editModal.match"
-      :players-by-id="matchmakingStore.playersById"
-      :rules="session.rules"
-      :loading="actionLoading"
-      @close="editModal.open = false"
-      @save="handleEditResult"
-    />
+              <div class="-mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+                <button
+                  v-for="mode in MATCHMAKING_MODES"
+                  :key="modeStrategy(mode)"
+                  type="button"
+                  :class="[
+                    'min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wider transition',
+                    session.rules.strategy === modeStrategy(mode)
+                      ? 'bg-lime-300 text-slate-950 shadow-[0_2px_0_#84a91f]'
+                      : 'border border-white/10 bg-white/5 text-slate-300 hover:border-white/25 hover:text-white',
+                  ]"
+                  @click="handleQuickModeChange(modeStrategy(mode))"
+                >
+                  {{ mode.label }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
 
-    <SwitchPlayersModal
-      v-if="activeBundle"
-      :open="showSwitchModal"
-      :players="activeBundle.players"
-      :preselected-player-id="switchPreselectedId"
-      :loading="actionLoading"
-      @close="showSwitchModal = false"
-      @confirm="handleSwitchConfirm"
-    />
+        <!-- Active Courts Grid -->
+        <section class="space-y-3.5 sm:space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-[10px] font-black uppercase tracking-[0.25em] text-lime-300">
+                ON COURT NOW
+              </p>
+              <h2 class="text-xl font-black uppercase tracking-tight sm:text-2xl">
+                Active courts
+              </h2>
+            </div>
+            <span class="shrink-0 rounded-full border border-white/10 bg-[#1b2a40] px-3 py-1 text-xs font-bold text-slate-300">
+              {{ matchmakingStore.activeMatches.length }} / {{ session.numberOfCourts }} live
+            </span>
+          </div>
 
-    <ManualMatchModal
-      :open="manualCourtNumber !== null"
-      :court-number="manualCourtNumber"
-      :available-players="matchmakingStore.availablePlayers"
-      :loading="actionLoading"
-      @close="manualCourtNumber = null"
-      @confirm="handleManualMatchCreate"
-    />
+          <div :class="['grid gap-4 sm:gap-5', courtsGridClass]">
+            <CourtMatchCard
+              v-for="courtNum in courtNumbers"
+              :key="courtNum"
+              :court-number="courtNum"
+              :match="matchForCourt(courtNum)"
+              :players-by-id="matchmakingStore.playersById"
+              :available-count="availablePlayers.length"
+              :can-manage="isOrganizer"
+              :is-paused-or-ended="isPausedOrEnded"
+              class="rounded-3xl border border-white/15 bg-[#1b2a40] p-3.5 shadow-xl sm:rounded-[1.75rem] sm:p-4"
+              @assign="handleAssignSingleCourt(courtNum)"
+              @manual="manualCourtNumber = courtNum"
+              @record-result="
+                (match: MatchRecord, preset: 'team_a' | 'team_b' | 'mixed') =>
+                  (resultModal = { open: true, match, preset })
+              "
+              @rotate-partners="handleRotatePartners"
+              @cancel-match="handleCancelMatch"
+              @drop-player-on-slot="handleDropOnCourtSlot"
+            />
+          </div>
+        </section>
 
-    <StackingRulesModal
-      v-if="session"
-      :open="showRulesModal"
-      :rules="session.rules"
-      :loading="actionLoading"
-      @close="showRulesModal = false"
-      @save="handleSaveRules"
-    />
+        <!-- Paddle Racks / Stacks -->
+        <section class="space-y-3.5 sm:space-y-4">
+          <div class="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
+            <div>
+              <p class="text-[10px] font-black uppercase tracking-[0.25em] text-orange-300">
+                PADDLE RACKS
+              </p>
+              <h2 class="text-xl font-black uppercase tracking-tight sm:text-2xl">
+                Stacks &amp; waiting queue
+              </h2>
+            </div>
+            <p class="text-xs font-medium text-slate-400">
+              Tap actions or nudge players between stacks and courts.
+            </p>
+          </div>
 
-    <LockPartnersModal
-      v-if="activeBundle"
-      :open="showLockPartnersModal"
-      :players="activeBundle.players"
-      :loading="actionLoading"
-      @close="showLockPartnersModal = false"
-      @lock="handleLockPartners"
-      @unlock="handleUnlockPartner"
-    />
+          <div class="grid grid-cols-1 gap-3.5 sm:gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <StackColumn
+              stack="waiting"
+              title="Waiting Queue"
+              :players="resolvePlayersFromBundle('waiting')"
+              :can-manage="isOrganizer"
+              class="min-w-0 rounded-2xl border border-lime-300/20 bg-[#1b2a40] p-3.5 sm:p-4"
+              @move-to-stack="handleMoveToStack"
+              @nudge="handleNudge"
+              @deactivate="handleDeactivate"
+              @reactivate="handleReactivate"
+              @switch-player="
+                (id: string) => {
+                  switchPreselectedId = id;
+                  showSwitchModal = true;
+                }
+              "
+            />
 
-    <PlayerFormModal
-      :open="showAddPlayer"
-      mode="add-session"
-      :loading="actionLoading"
-      @close="showAddPlayer = false"
-      @submit="handleAddMidSessionPlayer"
-    />
+            <StackColumn
+              stack="winners"
+              title="Winners Stack"
+              :players="resolvePlayersFromBundle('winners')"
+              :can-manage="isOrganizer"
+              class="min-w-0 rounded-2xl border border-white/15 bg-[#1b2a40] p-3.5 sm:p-4"
+              @move-to-stack="handleMoveToStack"
+              @nudge="handleNudge"
+              @deactivate="handleDeactivate"
+              @reactivate="handleReactivate"
+              @switch-player="
+                (id: string) => {
+                  switchPreselectedId = id;
+                  showSwitchModal = true;
+                }
+              "
+            />
 
-    <CreateSessionModal
-      :open="showCreateSession"
-      @close="showCreateSession = false"
-    />
+            <StackColumn
+              stack="losers"
+              title="Losers Stack"
+              :players="resolvePlayersFromBundle('losers')"
+              :can-manage="isOrganizer"
+              class="min-w-0 rounded-2xl border border-orange-300/20 bg-[#1b2a40] p-3.5 sm:p-4"
+              @move-to-stack="handleMoveToStack"
+              @nudge="handleNudge"
+              @deactivate="handleDeactivate"
+              @reactivate="handleReactivate"
+              @switch-player="
+                (id: string) => {
+                  switchPreselectedId = id;
+                  showSwitchModal = true;
+                }
+              "
+            />
 
-    <ConfirmDialog
-      :open="confirmAction !== null"
-      :title="confirmAction === 'reset' ? 'Reset Session?' : 'End Session?'"
-      :message="
-        confirmAction === 'reset'
-          ? 'This will clear all active and completed matches, reset wins and losses to zero for this session, and place players back in the Waiting Queue.'
-          : 'Ending this session will mark it complete and archive it in History. You can still view its match results later.'
-      "
-      :confirm-label="confirmAction === 'reset' ? 'Reset Session' : 'End Session'"
-      danger
-      :loading="actionLoading"
-      @cancel="confirmAction = null"
-      @confirm="handleConfirmDestructive"
-    />
+            <!-- Inactive / Bench Column -->
+            <div class="min-w-0 rounded-2xl border border-sky-300/20 bg-[#1b2a40] p-3.5 sm:p-4">
+              <div class="mb-3 flex items-center justify-between border-b border-white/10 pb-2.5">
+                <h3 class="text-xs font-black uppercase tracking-wider text-sky-300">
+                  Inactive / Bench
+                </h3>
+                <span class="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-black text-slate-200">
+                  {{ inactivePlayers.length }}
+                </span>
+              </div>
+
+              <p v-if="inactivePlayers.length === 0" class="py-6 text-center text-xs text-slate-400">
+                No benched players.
+              </p>
+
+              <ul v-else class="space-y-2">
+                <li
+                  v-for="player in inactivePlayers"
+                  :key="player.id"
+                  class="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs"
+                >
+                  <span class="truncate font-bold text-slate-200">{{ player.name }}</span>
+                  <button
+                    v-if="isOrganizer"
+                    type="button"
+                    class="min-h-[32px] shrink-0 rounded-lg bg-lime-300/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-lime-300 transition hover:bg-lime-300 hover:text-slate-950"
+                    @click="handleReactivate(player.id)"
+                  >
+                    Activate
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Recent Completed Matches -->
+        <section v-if="recentCompleted.length > 0" class="space-y-3.5 sm:space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="text-[10px] font-black uppercase tracking-[0.25em] text-sky-300">
+                SCOREBOARD LOG
+              </p>
+              <h2 class="text-xl font-black uppercase tracking-tight sm:text-2xl">
+                Recent results
+              </h2>
+            </div>
+            <RouterLink
+              to="/history"
+              class="text-xs font-black uppercase tracking-wider text-lime-300 hover:underline"
+            >
+              Full log
+            </RouterLink>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <div
+              v-for="item in recentCompleted"
+              :key="item.id"
+              class="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#1b2a40] p-3.5 sm:p-4"
+            >
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  <span class="text-lime-300">Court {{ item.courtNumber }}</span>
+                  <span v-if="item.completedAt">· {{ formatShortTime(item.completedAt) }}</span>
+                </div>
+                <p class="mt-1 truncate text-xs font-black text-white">
+                  {{ playerNames(item.teamAPlayerIds) }}
+                  <span class="mx-1 text-slate-500">vs</span>
+                  {{ playerNames(item.teamBPlayerIds) }}
+                </p>
+              </div>
+
+              <div class="flex shrink-0 items-center gap-2">
+                <span class="rounded-lg bg-lime-300/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-lime-300">
+                  {{ outcomeLabel(item) }}
+                </span>
+                <button
+                  v-if="isOrganizer"
+                  type="button"
+                  class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-slate-300 transition hover:border-white/30 hover:text-white"
+                  aria-label="Edit match result"
+                  @click="editModal = { open: true, match: item }"
+                >
+                  <Edit3 class="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </template>
+
+      <!-- Modals -->
+      <CreateSessionModal
+        :open="showCreateSession"
+        :loading="actionLoading"
+        @close="showCreateSession = false"
+      />
+
+      <PlayerFormModal
+        :open="showAddPlayer"
+        mode="add-session"
+        :loading="actionLoading"
+        @close="showAddPlayer = false"
+        @submit="handleAddMidSessionPlayer"
+      />
+
+      <SwitchPlayersModal
+        :open="showSwitchModal"
+        :players="activeBundle?.players ?? []"
+        :preselected-id="switchPreselectedId"
+        :loading="actionLoading"
+        @close="showSwitchModal = false"
+        @confirm="handleSwitchConfirm"
+      />
+
+      <ManualMatchModal
+        v-if="session && manualCourtNumber !== null"
+        :open="manualCourtNumber !== null"
+        :court-number="manualCourtNumber"
+        :available-players="availablePlayers"
+        :loading="actionLoading"
+        @close="manualCourtNumber = null"
+        @confirm="handleManualMatchCreate"
+      />
+
+      <RecordResultModal
+        v-if="session"
+        :open="resultModal.open"
+        :match="resultModal.match"
+        :preset="resultModal.preset"
+        :players-by-id="matchmakingStore.playersById"
+        :rules="session.rules"
+        :loading="actionLoading"
+        @close="resultModal.open = false"
+        @confirm="handleConfirmResult"
+      />
+
+      <EditResultModal
+        v-if="session"
+        :open="editModal.open"
+        :match="editModal.match"
+        :players-by-id="matchmakingStore.playersById"
+        :rules="session.rules"
+        :loading="actionLoading"
+        @close="editModal.open = false"
+        @save="handleSaveEditedResult"
+      />
+
+      <LockPartnersModal
+        :open="showLockPartnersModal"
+        :players="activeBundle?.players ?? []"
+        :loading="actionLoading"
+        @close="showLockPartnersModal = false"
+        @lock="handleLockPartners"
+        @unlock="handleUnlockPartner"
+      />
+
+      <StackingRulesModal
+        v-if="session"
+        :open="showRulesModal"
+        :rules="session.rules"
+        :loading="actionLoading"
+        @close="showRulesModal = false"
+        @save="handleSaveRules"
+      />
+
+      <ConfirmDialog
+        :open="confirmAction !== null"
+        :title="confirmAction === 'reset' ? 'Reset session racks?' : 'End active session?'"
+        :message="
+          confirmAction === 'reset'
+            ? 'This clears active and completed matches in this session and moves all players back to the Waiting Queue.'
+            : 'This closes the live session. You can still view results and stats in Session History.'
+        "
+        :confirm-label="confirmAction === 'reset' ? 'Reset racks' : 'End session'"
+        :loading="actionLoading"
+        @cancel="confirmAction = null"
+        @confirm="handleConfirmDestructive"
+      />
+    </div>
   </div>
 </template>

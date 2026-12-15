@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { ArrowRight, Check, Play, Trophy, Users } from 'lucide-vue-next'
+import {
+  ArrowDown,
+  ArrowRight,
+  Play,
+  Trophy,
+  Users,
+  Zap,
+  Clock3,
+  Shuffle,
+} from 'lucide-vue-next'
 import AppButton from '@/components/common/AppButton.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
@@ -9,551 +18,257 @@ const router = useRouter()
 const authStore = useAuthStore()
 const toast = useToast()
 
-function handleTryGuest() {
+function launchSession() {
   authStore.continueAsGuest()
-  toast.info('Guest Mode active', 'Sessions are saved temporarily in this browser.')
+  toast.info('Court is yours!', 'Your session is ready in this browser.')
   router.push('/dashboard')
 }
 
-const highlights = [
+const features = [
   {
-    title: 'Visual court board',
-    description:
-      'See every active court at a glance. Drag or tap players to swap sides before the serve.',
-    tag: 'Live Courts',
+    icon: Users,
+    title: 'Get everyone in',
+    description: 'Add the crew, set your courts, and get the next games moving.',
+    color: 'bg-lime-300 text-slate-950',
   },
   {
-    title: 'Winners & Losers racks',
-    description:
-      'Tap the winning team and paddles sort into Winners, Losers, and Waiting racks automatically.',
-    tag: 'Auto-Stack',
+    icon: Shuffle,
+    title: 'Keep the games rolling',
+    description: 'Stack players your way: winners stay, winners and losers, skill-based, or random.',
+    color: 'bg-orange-300 text-slate-950',
   },
   {
-    title: 'Instant session stats',
-    description:
-      'Wins, losses, and games played update after every match so everyone gets fair court time.',
-    tag: 'Fair Play',
-  },
-  {
-    title: 'Guest Mode or Cloud Sync',
-    description:
-      'Run open play immediately in your browser, or sign in to save your club roster across devices.',
-    tag: 'Zero Friction',
+    icon: Trophy,
+    title: 'Call the result',
+    description: 'Mark the winning team. The racks update and the next match is ready.',
+    color: 'bg-sky-300 text-slate-950',
   },
 ]
 </script>
 
 <template>
-  <div class="min-h-screen bg-[#F4F7F5] text-slate-900 flex flex-col">
-    <!-- Top Navbar -->
-    <header class="sticky top-0 z-30 bg-[#F4F7F5]/90 backdrop-blur-md border-b border-slate-200/80">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <RouterLink to="/" class="flex items-center gap-2.5 group">
-          <div
-            class="w-9 h-9 rounded-xl bg-[#14213D] flex items-center justify-center shadow-sm group-hover:rotate-6 transition-transform"
-          >
-            <svg class="w-5 h-5 text-[#BEF264]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" fill="currentColor" />
-              <circle cx="9" cy="8.5" r="1.4" fill="#14213D" />
-              <circle cx="15" cy="8.5" r="1.4" fill="#14213D" />
-              <circle cx="7.5" cy="13.2" r="1.4" fill="#14213D" />
-              <circle cx="12" cy="12.5" r="1.5" fill="#14213D" />
-              <circle cx="16.5" cy="13.2" r="1.4" fill="#14213D" />
-              <circle cx="10.2" cy="16.8" r="1.3" fill="#14213D" />
-              <circle cx="14.2" cy="16.8" r="1.3" fill="#14213D" />
-            </svg>
+  <div class="min-h-screen overflow-hidden bg-[#101a2b] text-white selection:bg-lime-300 selection:text-slate-950">
+    <!-- Navigation -->
+    <header class="relative z-20 border-b border-white/10">
+      <div class="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
+        <RouterLink to="/" class="group flex items-center gap-3">
+          <div class="grid h-10 w-10 place-items-center rounded-xl bg-lime-300 text-slate-950 shadow-[4px_4px_0_#ffffff30] transition-transform group-hover:-rotate-6">
+            <span class="text-xl font-black">S</span>
           </div>
-          <div class="leading-tight">
-            <span class="font-display text-base font-extrabold text-[#14213D] tracking-tight block">
-              StackUp
-            </span>
-            <span class="text-[11px] font-medium text-slate-500 hidden sm:block">
-              Courtside Stacking
-            </span>
+          <div class="leading-none">
+            <span class="block text-lg font-black tracking-tight">STACKUP<span class="text-lime-300">.</span></span>
+            <span class="mt-1 block text-[9px] font-bold uppercase tracking-[0.24em] text-slate-400">Pickleball, in motion</span>
           </div>
         </RouterLink>
 
-        <nav class="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-600">
-          <a href="#how-it-works" class="hover:text-[#14213D] transition-colors">How it works</a>
-          <a href="#features" class="hover:text-[#14213D] transition-colors">Features</a>
+        <nav class="hidden items-center gap-8 text-sm font-bold text-slate-300 md:flex">
+          <a href="#how-it-works" class="transition hover:text-lime-300">How to play</a>
+          <a href="#features" class="transition hover:text-lime-300">The good stuff</a>
         </nav>
 
-        <div class="flex items-center gap-2.5">
-          <RouterLink
-            v-if="!authStore.isAuthenticated"
-            to="/login"
-            class="hidden sm:inline-flex text-sm font-semibold text-slate-700 hover:text-[#14213D] px-3 py-2 rounded-xl transition-colors"
-          >
-            Sign in
-          </RouterLink>
-          <AppButton
-            v-if="authStore.isAuthenticated"
-            variant="winner"
-            size="sm"
-            @click="router.push('/dashboard')"
-          >
-            <span>Open Dashboard</span>
-            <ArrowRight class="w-4 h-4" />
-          </AppButton>
-          <AppButton v-else variant="winner" size="sm" @click="handleTryGuest">
-            <span>Launch App</span>
-            <ArrowRight class="w-4 h-4" />
-          </AppButton>
-        </div>
+        <button
+          type="button"
+          class="group inline-flex items-center gap-2 rounded-full bg-lime-300 px-5 py-3 text-xs font-black uppercase tracking-wider text-slate-950 transition hover:-translate-y-0.5 hover:bg-lime-200"
+          @click="launchSession"
+        >
+          Get on court <ArrowRight class="h-4 w-4 transition-transform group-hover:translate-x-1" />
+        </button>
       </div>
     </header>
 
-    <main class="flex-1">
-      <!-- HERO -->
-      <section class="relative overflow-hidden">
-        <div
-          class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-16 sm:pt-14 sm:pb-20 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center"
-        >
-          <!-- Left Copy -->
-          <div class="lg:col-span-6 space-y-6 text-center lg:text-left">
-            <div
-              class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 shadow-sm text-xs font-bold text-[#14213D]"
-            >
-              <span class="w-2 h-2 rounded-full bg-[#16A34A]" />
-              <span>Open Play &amp; Club Nights</span>
-            </div>
+    <main>
+      <!-- Hero: cinematic title card -->
+      <section class="relative isolate">
+        <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+          <div class="absolute -right-40 top-10 h-[560px] w-[560px] rounded-full bg-lime-300/10 blur-[100px]" />
+          <div class="absolute -left-40 bottom-0 h-[420px] w-[420px] rounded-full bg-sky-400/10 blur-[100px]" />
+          <div class="absolute inset-0 opacity-[0.08]" style="background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 22px 22px;" />
+        </div>
 
-            <h1
-              class="font-display text-4xl sm:text-5xl lg:text-[52px] font-extrabold text-[#14213D] tracking-tight leading-[1.06]"
-            >
-              No more
-              <span class="relative inline-block">
-                <span class="relative z-10">paddle-stack</span>
-                <span
-                  class="absolute inset-x-0 bottom-1 h-3 bg-[#BEF264] -z-0 rounded-sm"
-                  aria-hidden="true"
-                />
-              </span>
-              guesswork.
+        <div class="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 sm:px-8 sm:pt-24 lg:grid-cols-[1fr_0.95fr] lg:gap-8 lg:pb-28">
+          <div class="relative z-10">
+
+            <p class="mb-3 text-xs font-black uppercase tracking-[0.35em] text-slate-400">Less waiting. More playing.</p>
+            <h1 class="max-w-3xl text-[clamp(3.5rem,9vw,7.7rem)] font-black uppercase leading-[0.82] tracking-[-0.075em]">
+              Bring the
+              <span class="block text-lime-300">game.</span>
+              <span class="mt-3 block text-white">Stack the</span>
+              <span class="block text-transparent" style="-webkit-text-stroke: 2px #fff;">players.</span>
             </h1>
 
-            <p class="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mx-auto lg:mx-0">
-              Fill courts in one tap, track Winners &amp; Losers racks, and keep every player
-              rotating fairly right from courtside.
+            <p class="mt-8 max-w-lg text-base leading-7 text-slate-300 sm:text-lg">
+              The courts are ready. Your crew is waiting. StackUp keeps open-play moving—from the first paddle in the rack to the last point of the night.
             </p>
 
-            <div
-              class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-1"
-            >
-              <AppButton
-                v-if="authStore.isAuthenticated"
-                variant="winner"
-                size="lg"
-                @click="router.push('/dashboard')"
+            <div class="mt-9 flex flex-col gap-3 sm:flex-row">
+              <button
+                type="button"
+                class="group inline-flex items-center justify-center gap-3 rounded-xl bg-lime-300 px-7 py-4 text-sm font-black uppercase tracking-wider text-slate-950 shadow-[0_7px_0_#84a91f] transition hover:translate-y-1 hover:shadow-[0_3px_0_#84a91f] active:translate-y-[7px] active:shadow-none"
+                @click="launchSession"
               >
-                <Play class="w-4 h-4 fill-current" />
-                <span>Go to Dashboard</span>
-                <ArrowRight class="w-4 h-4" />
-              </AppButton>
-              <AppButton v-else variant="winner" size="lg" @click="handleTryGuest">
-                <Play class="w-4 h-4 fill-current" />
-                <span>Start Guest Session</span>
-                <ArrowRight class="w-4 h-4" />
-              </AppButton>
-
-              <RouterLink
-                v-if="!authStore.isAuthenticated"
-                to="/register"
-                class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-[#14213D] hover:bg-slate-50 transition-colors"
-              >
-                Create Free Account
-              </RouterLink>
+                <Play class="h-4 w-4 fill-current" />
+                Let's play
+                <ArrowRight class="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </button>
+              <a href="#how-it-works" class="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 px-7 py-4 text-sm font-black uppercase tracking-wider text-white transition hover:border-white/50 hover:bg-white/5">
+                See how it works <ArrowDown class="h-4 w-4" />
+              </a>
             </div>
 
-            <div
-              class="flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 pt-1 text-xs sm:text-sm text-slate-600 font-medium"
-            >
-              <span class="inline-flex items-center gap-1.5">
-                <Check class="w-4 h-4 text-[#16A34A]" />
-                Works offline in Guest Mode
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <Check class="w-4 h-4 text-[#16A34A]" />
-                No app download needed
-              </span>
+            <div class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-xs font-semibold text-slate-400">
+              <span class="inline-flex items-center gap-2"><Zap class="h-4 w-4 text-lime-300" /> Start without an account</span>
+              <span class="inline-flex items-center gap-2"><Clock3 class="h-4 w-4 text-lime-300" /> Set up in minutes</span>
             </div>
           </div>
 
-          <!-- Right: Live Pickleball Court Preview -->
-          <div class="lg:col-span-6">
-            <div
-              class="relative mx-auto max-w-md lg:max-w-none court-complex-bg rounded-3xl p-4 sm:p-5 shadow-2xl border-2 border-[#14213D]/20"
-            >
-              <!-- Preview Header -->
-              <div class="flex items-center justify-between mb-3 px-1">
-                <div class="flex items-center gap-2">
-                  <span class="font-display text-sm font-extrabold text-white">Court 1</span>
-                  <span
-                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#BEF264]/20 text-[#BEF264] text-[11px] font-bold"
-                  >
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#BEF264] animate-pulse" />
-                    Playing
-                  </span>
+          <!-- Court scene -->
+          <div class="relative mx-auto w-full max-w-[590px] lg:ml-auto">
+            <div class="absolute -right-3 -top-7 z-20 rotate-6 rounded-lg bg-orange-400 px-4 py-2 text-xs font-black uppercase tracking-widest text-slate-950 shadow-lg sm:-right-6">
+              Game on!
+            </div>
+            <div class="absolute -bottom-6 -left-4 z-20 -rotate-6 rounded-lg bg-sky-300 px-4 py-2 text-xs font-black uppercase tracking-widest text-slate-950 shadow-lg sm:-left-8">
+              Your court. Your rules.
+            </div>
+
+            <div class="rounded-[2rem] border border-white/15 bg-[#1b2a40] p-3 shadow-[0_30px_100px_#0008] sm:p-5">
+              <div class="mb-4 flex items-center justify-between px-1">
+                <div>
+                  <p class="text-[10px] font-black uppercase tracking-[0.25em] text-slate-400">Tonight's lineup</p>
+                  <p class="mt-1 text-lg font-black">COURT 01 <span class="ml-2 text-xs font-bold text-lime-300">● LIVE</span></p>
                 </div>
-                <span class="text-[11px] font-semibold text-emerald-100/80">
-                  Round 3 · Doubles
-                </span>
+                <div class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-300">Doubles · Round 03</div>
               </div>
 
-              <!-- Painted Mini Pickleball Court -->
-              <div class="court-apron rounded-2xl p-3 sm:p-3.5 shadow-inner">
-                <div class="flex justify-center mb-1.5">
-                  <span
-                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-black/25 text-white"
-                  >
-                    <span class="w-2 h-2 rounded-full bg-[#4ADE80]" />
-                    Team A
-                  </span>
-                </div>
-
-                <div class="border-2 border-white/95 rounded-[3px] shadow-md overflow-visible">
-                  <!-- Team A Service Boxes -->
-                  <div class="court-service-surface grid grid-cols-2 divide-x-2 divide-white/95">
-                    <div class="p-2">
-                      <div
-                        class="rounded-xl bg-white/95 px-2.5 py-2 shadow-sm flex items-center gap-2"
-                      >
-                        <span
-                          class="w-6 h-6 rounded-full bg-[#16A34A] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0"
-                        >
-                          MP
-                        </span>
-                        <span class="text-xs font-bold text-slate-900 truncate">Maya P.</span>
-                      </div>
-                    </div>
-                    <div class="p-2">
-                      <div
-                        class="rounded-xl bg-white/95 px-2.5 py-2 shadow-sm flex items-center gap-2"
-                      >
-                        <span
-                          class="w-6 h-6 rounded-full bg-[#16A34A] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0"
-                        >
-                          AR
-                        </span>
-                        <span class="text-xs font-bold text-slate-900 truncate">Alex R.</span>
-                      </div>
+              <div class="relative overflow-hidden rounded-2xl border-[5px] border-white/90 bg-[#168b70] p-3">
+                <div class="absolute inset-0 opacity-20" style="background-image: linear-gradient(90deg, transparent 49.5%, #fff 49.5%, #fff 50.5%, transparent 50.5%), linear-gradient(0deg, transparent 49.5%, #fff 49.5%, #fff 50.5%, transparent 50.5%);" />
+                <div class="relative grid grid-cols-2 gap-3">
+                  <div class="rounded-xl border-2 border-white/70 bg-[#b9ed63] p-3 text-slate-950 shadow-lg">
+                    <p class="mb-3 text-[9px] font-black uppercase tracking-[0.2em]">Team A · Serving</p>
+                    <div class="space-y-2">
+                      <div class="rounded-lg bg-white px-3 py-2 text-xs font-black">MP &nbsp; Maya P.</div>
+                      <div class="rounded-lg bg-white px-3 py-2 text-xs font-black">AR &nbsp; Alex R.</div>
                     </div>
                   </div>
-
-                  <!-- Top Kitchen -->
-                  <div
-                    class="court-kitchen-surface border-t-2 border-white/95 h-5 flex items-center justify-center"
-                  >
-                    <span
-                      class="text-[8px] font-extrabold uppercase tracking-[0.26em] text-white/35"
-                    >
-                      Kitchen
-                    </span>
-                  </div>
-
-                  <!-- Center Net + Pickleball -->
-                  <div class="relative h-3.5 flex items-center justify-center z-10">
-                    <span
-                      class="absolute -left-2 w-2.5 h-2.5 rounded-full bg-slate-900 border-2 border-white/80 z-20"
-                    />
-                    <span
-                      class="absolute -right-2 w-2.5 h-2.5 rounded-full bg-slate-900 border-2 border-white/80 z-20"
-                    />
-                    <div class="absolute -inset-x-1.5 inset-y-0 flex flex-col justify-center">
-                      <div class="h-[3px] bg-white shadow-sm" />
-                      <div class="court-net-mesh h-2" />
-                    </div>
-                    <div
-                      class="relative z-20 w-7 h-7 rounded-full bg-[#14213D] border-2 border-white flex items-center justify-center shadow-md"
-                    >
-                      <svg
-                        class="w-4 h-4 text-[#BEF264]"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        aria-hidden="true"
-                      >
-                        <circle cx="12" cy="12" r="10" fill="currentColor" />
-                        <circle cx="9" cy="8.5" r="1.5" fill="#14213D" />
-                        <circle cx="15" cy="8.5" r="1.5" fill="#14213D" />
-                        <circle cx="7.5" cy="13.2" r="1.5" fill="#14213D" />
-                        <circle cx="12" cy="12.5" r="1.6" fill="#14213D" />
-                        <circle cx="16.5" cy="13.2" r="1.5" fill="#14213D" />
-                        <circle cx="10.2" cy="16.8" r="1.4" fill="#14213D" />
-                        <circle cx="14.2" cy="16.8" r="1.4" fill="#14213D" />
-                      </svg>
-                    </div>
-                  </div>
-
-                  <!-- Bottom Kitchen -->
-                  <div
-                    class="court-kitchen-surface border-b-2 border-white/95 h-5 flex items-center justify-center"
-                  >
-                    <span
-                      class="text-[8px] font-extrabold uppercase tracking-[0.26em] text-white/35"
-                    >
-                      Kitchen
-                    </span>
-                  </div>
-
-                  <!-- Team B Service Boxes -->
-                  <div class="court-service-surface grid grid-cols-2 divide-x-2 divide-white/95">
-                    <div class="p-2">
-                      <div
-                        class="rounded-xl bg-white/95 px-2.5 py-2 shadow-sm flex items-center gap-2"
-                      >
-                        <span
-                          class="w-6 h-6 rounded-full bg-[#14213D] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0"
-                        >
-                          JB
-                        </span>
-                        <span class="text-xs font-bold text-slate-900 truncate">Jordan B.</span>
-                      </div>
-                    </div>
-                    <div class="p-2">
-                      <div
-                        class="rounded-xl bg-white/95 px-2.5 py-2 shadow-sm flex items-center gap-2"
-                      >
-                        <span
-                          class="w-6 h-6 rounded-full bg-[#14213D] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0"
-                        >
-                          CP
-                        </span>
-                        <span class="text-xs font-bold text-slate-900 truncate">Chris P.</span>
-                      </div>
+                  <div class="rounded-xl border-2 border-white/70 bg-[#f7a65b] p-3 text-slate-950 shadow-lg">
+                    <p class="mb-3 text-[9px] font-black uppercase tracking-[0.2em]">Team B</p>
+                    <div class="space-y-2">
+                      <div class="rounded-lg bg-white px-3 py-2 text-xs font-black">JB &nbsp; Jordan B.</div>
+                      <div class="rounded-lg bg-white px-3 py-2 text-xs font-black">CP &nbsp; Chris P.</div>
                     </div>
                   </div>
                 </div>
-
-                <div class="flex justify-center mt-1.5">
-                  <span
-                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-black/25 text-white"
-                  >
-                    <span class="w-2 h-2 rounded-full bg-sky-300" />
-                    Team B
-                  </span>
+                <div class="relative my-3 flex items-center justify-center">
+                  <div class="absolute inset-x-0 h-1 bg-white shadow-md" />
+                  <div class="relative grid h-9 w-9 place-items-center rounded-full border-4 border-white bg-lime-300 text-[10px] font-black text-slate-950 shadow-lg">●</div>
+                </div>
+                <div class="relative flex items-center justify-between px-1 text-[9px] font-black uppercase tracking-[0.25em] text-white/80">
+                  <span>Kitchen line</span><span>Kitchen line</span>
                 </div>
               </div>
 
-              <!-- Mini Sideline Rack Strip -->
-              <div class="mt-3 grid grid-cols-3 gap-2">
-                <div class="rounded-xl bg-white/95 px-2.5 py-2 text-center shadow-sm">
-                  <p class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
-                    Winners
-                  </p>
-                  <p class="text-xs font-bold text-slate-800 mt-0.5 truncate">Elena · Noah</p>
+              <div class="mt-4 grid grid-cols-3 gap-2">
+                <div class="rounded-xl border border-lime-300/20 bg-lime-300/10 p-3">
+                  <p class="text-[9px] font-black uppercase tracking-wider text-lime-300">Winners</p>
+                  <p class="mt-1 truncate text-xs font-bold">Elena · Noah</p>
                 </div>
-                <div class="rounded-xl bg-white/95 px-2.5 py-2 text-center shadow-sm">
-                  <p class="text-[10px] font-extrabold uppercase tracking-wider text-rose-600">
-                    Losers
-                  </p>
-                  <p class="text-xs font-bold text-slate-800 mt-0.5 truncate">Sam · Liam</p>
+                <div class="rounded-xl border border-orange-300/20 bg-orange-300/10 p-3">
+                  <p class="text-[9px] font-black uppercase tracking-wider text-orange-300">Losers</p>
+                  <p class="mt-1 truncate text-xs font-bold">Sam · Liam</p>
                 </div>
-                <div class="rounded-xl bg-white/95 px-2.5 py-2 text-center shadow-sm">
-                  <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-600">
-                    Waiting
-                  </p>
-                  <p class="text-xs font-bold text-slate-800 mt-0.5 truncate">Tessa + 2</p>
+                <div class="rounded-xl border border-sky-300/20 bg-sky-300/10 p-3">
+                  <p class="text-[9px] font-black uppercase tracking-wider text-sky-300">Waiting</p>
+                  <p class="mt-1 truncate text-xs font-bold">Tessa + 2</p>
                 </div>
               </div>
+            </div>
+            <p class="mt-5 text-center text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">A little preview of your next game night</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section id="how-it-works" class="bg-[#f3f0e8] py-20 text-slate-950 sm:py-24">
+        <div class="mx-auto max-w-7xl px-5 sm:px-8">
+          <div class="mb-12 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+            <div>
+              <p class="text-xs font-black uppercase tracking-[0.3em] text-emerald-700">Three moves. That's it.</p>
+              <h2 class="mt-3 max-w-2xl text-4xl font-black uppercase leading-[0.95] tracking-tight sm:text-6xl">From paddle rack<br />to first serve.</h2>
+            </div>
+            <p class="max-w-sm text-sm leading-6 text-slate-600">No complicated setup. Just the tools you need to keep your open-play session flowing.</p>
+          </div>
+
+          <div class="grid gap-4 md:grid-cols-3">
+            <article v-for="(feature, index) in features" :key="feature.title" class="group rounded-2xl border-2 border-slate-950/10 bg-white p-6 transition hover:-translate-y-1 hover:border-slate-950/30 hover:shadow-[7px_7px_0_#101a2b]">
+              <div class="mb-8 flex items-center justify-between">
+                <div :class="['grid h-12 w-12 place-items-center rounded-xl', feature.color]">
+                  <component :is="feature.icon" class="h-6 w-6" />
+                </div>
+                <span class="text-5xl font-black tracking-tighter text-slate-200">0{{ index + 1 }}</span>
+              </div>
+              <h3 class="text-xl font-black uppercase tracking-tight">{{ feature.title }}</h3>
+              <p class="mt-3 text-sm leading-6 text-slate-600">{{ feature.description }}</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section id="features" class="relative overflow-hidden py-20 sm:py-24">
+        <div class="absolute -right-20 top-20 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl" />
+        <div class="relative mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-2 lg:items-center">
+          <div>
+            <p class="text-xs font-black uppercase tracking-[0.3em] text-lime-300">Your session, your call</p>
+            <h2 class="mt-4 text-4xl font-black uppercase leading-[0.95] tracking-tight sm:text-6xl">Pick a system.<br /><span class="text-lime-300">Play your way.</span></h2>
+            <p class="mt-6 max-w-lg text-base leading-7 text-slate-300">Different groups play differently. Choose the stacking style that fits your crew, then let StackUp handle the rotation.</p>
+            <button type="button" class="mt-8 inline-flex items-center gap-3 rounded-xl bg-white px-6 py-4 text-sm font-black uppercase tracking-wider text-slate-950 transition hover:bg-lime-300" @click="launchSession">
+              Build your lineup <ArrowRight class="h-4 w-4" />
+            </button>
+          </div>
+
+          <div class="space-y-3">
+            <div class="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.06] p-5">
+              <div class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-lime-300 text-lg font-black text-slate-950">W</div>
+              <div><h3 class="font-black uppercase">Winners stay</h3><p class="mt-1 text-sm text-slate-400">Keep the winning team on court.</p></div>
+              <span class="ml-auto text-xs font-black text-lime-300">01</span>
+            </div>
+            <div class="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.06] p-5">
+              <div class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-orange-300 text-lg font-black text-slate-950">↕</div>
+              <div><h3 class="font-black uppercase">Winners &amp; losers</h3><p class="mt-1 text-sm text-slate-400">Split the racks after every match.</p></div>
+              <span class="ml-auto text-xs font-black text-orange-300">02</span>
+            </div>
+            <div class="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.06] p-5">
+              <div class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-300 text-lg font-black text-slate-950">★</div>
+              <div><h3 class="font-black uppercase">Skill-based</h3><p class="mt-1 text-sm text-slate-400">Build matches around player levels.</p></div>
+              <span class="ml-auto text-xs font-black text-sky-300">03</span>
+            </div>
+            <div class="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.06] p-5">
+              <div class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-fuchsia-300 text-lg font-black text-slate-950">?</div>
+              <div><h3 class="font-black uppercase">Random pairing</h3><p class="mt-1 text-sm text-slate-400">Mix it up and keep things fresh.</p></div>
+              <span class="ml-auto text-xs font-black text-fuchsia-300">04</span>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- HOW IT WORKS (Visual Courtside Flow) -->
-      <section id="how-it-works" class="py-14 sm:py-16 bg-white border-y border-slate-200/80">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6">
-          <div class="max-w-2xl mb-10">
-            <p class="text-xs font-extrabold uppercase tracking-widest text-[#16A34A]">
-              Courtside Flow
-            </p>
-            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-[#14213D] mt-1.5">
-              From paddle rack to first serve in seconds
-            </h2>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <!-- Step 1 -->
-            <div class="rounded-2xl border border-slate-200 bg-[#F4F7F5] p-5 flex flex-col gap-4">
-              <div class="rounded-xl bg-white border border-slate-200/80 p-3 space-y-2 shadow-sm">
-                <div class="flex items-center justify-between text-xs font-bold text-slate-500">
-                  <span>Check-in</span>
-                  <span class="text-[#16A34A]">12 Ready</span>
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                  <span class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-bold">
-                    Maya P.
-                  </span>
-                  <span class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-bold">
-                    Alex R.
-                  </span>
-                  <span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">
-                    +10 more
-                  </span>
-                </div>
-              </div>
-              <div>
-                <h3 class="font-display text-base font-extrabold text-[#14213D]">
-                  1. Add your players
-                </h3>
-                <p class="text-sm text-slate-600 mt-1 leading-relaxed">
-                  Pick regulars from your saved roster or drop in walk-up players on the fly.
-                </p>
-              </div>
-            </div>
-
-            <!-- Step 2 -->
-            <div class="rounded-2xl border border-slate-200 bg-[#F4F7F5] p-5 flex flex-col gap-4">
-              <div class="rounded-xl bg-white border border-slate-200/80 p-3 space-y-2 shadow-sm">
-                <div class="flex items-center justify-between text-xs font-bold text-slate-500">
-                  <span>Court 1 &amp; 2</span>
-                  <span class="px-2 py-0.5 rounded-md bg-[#16A34A] text-white text-[11px]">
-                    Fill All
-                  </span>
-                </div>
-                <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold text-slate-700">
-                  <div class="rounded-lg bg-sky-50 border border-sky-100 px-2 py-1.5 text-center">
-                    Maya · Alex
-                  </div>
-                  <div class="rounded-lg bg-sky-50 border border-sky-100 px-2 py-1.5 text-center">
-                    Jordan · Chris
-                  </div>
-                </div>
-              </div>
-              <div>
-                <h3 class="font-display text-base font-extrabold text-[#14213D]">
-                  2. Fill courts in one tap
-                </h3>
-                <p class="text-sm text-slate-600 mt-1 leading-relaxed">
-                  Place 4 ready players onto every open court with zero double-booking.
-                </p>
-              </div>
-            </div>
-
-            <!-- Step 3 -->
-            <div class="rounded-2xl border border-slate-200 bg-[#F4F7F5] p-5 flex flex-col gap-4">
-              <div class="rounded-xl bg-white border border-slate-200/80 p-3 space-y-2 shadow-sm">
-                <div class="flex items-center justify-between text-xs font-bold text-slate-500">
-                  <span>Match Complete</span>
-                  <span class="text-amber-600">Auto-stacked</span>
-                </div>
-                <div class="flex items-center gap-1.5 text-[11px] font-bold">
-                  <span class="flex-1 rounded-lg bg-emerald-100 text-emerald-800 px-2 py-1.5 text-center">
-                    Winners Rack
-                  </span>
-                  <span class="flex-1 rounded-lg bg-rose-100 text-rose-800 px-2 py-1.5 text-center">
-                    Losers Rack
-                  </span>
-                </div>
-              </div>
-              <div>
-                <h3 class="font-display text-base font-extrabold text-[#14213D]">
-                  3. Tap winner &amp; stack
-                </h3>
-                <p class="text-sm text-slate-600 mt-1 leading-relaxed">
-                  Record the winner and watch paddles sort straight into Winners and Losers racks.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- FEATURES -->
-      <section id="features" class="py-14 sm:py-16">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6">
-          <div class="max-w-2xl mb-10">
-            <p class="text-xs font-extrabold uppercase tracking-widest text-[#2563EB]">
-              Built for Organizers
-            </p>
-            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-[#14213D] mt-1.5">
-              Everything you need courtside
-            </h2>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div
-              v-for="item in highlights"
-              :key="item.title"
-              class="rounded-2xl bg-white border border-slate-200/90 p-6 shadow-sm hover:border-slate-300 transition-colors"
-            >
-              <span
-                class="inline-block px-2.5 py-0.5 rounded-md bg-[#F4F7F5] border border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-[#14213D]"
-              >
-                {{ item.tag }}
-              </span>
-              <h3 class="font-display text-lg font-extrabold text-[#14213D] mt-3">
-                {{ item.title }}
-              </h3>
-              <p class="text-sm text-slate-600 mt-1.5 leading-relaxed">
-                {{ item.description }}
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- BOTTOM CTA -->
-      <section class="pb-16 sm:pb-20 px-4 sm:px-6">
-        <div
-          class="max-w-6xl mx-auto rounded-3xl bg-[#14213D] text-white p-8 sm:p-10 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-xl"
-        >
-          <div class="space-y-2 text-center lg:text-left max-w-xl">
-            <div
-              class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#BEF264]"
-            >
-              <Trophy class="w-4 h-4" />
-              <span>Ready to play?</span>
-            </div>
-            <h2 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Run your next pickleball session in seconds.
-            </h2>
-            <p class="text-sm sm:text-base text-slate-300">
-              Jump right in with Guest Mode, or create a free account to sync your club roster.
-            </p>
-          </div>
-
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-            <AppButton
-              v-if="authStore.isAuthenticated"
-              variant="winner"
-              size="lg"
-              @click="router.push('/dashboard')"
-            >
-              <span>Go to Dashboard</span>
-              <ArrowRight class="w-4 h-4" />
-            </AppButton>
-            <AppButton v-else variant="winner" size="lg" @click="handleTryGuest">
-              <Play class="w-4 h-4 fill-current" />
-              <span>Start Guest Session</span>
-              <ArrowRight class="w-4 h-4" />
-            </AppButton>
-          </div>
+      <!-- Final trailer CTA -->
+      <section class="px-5 pb-20 sm:px-8 sm:pb-24">
+        <div class="relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] bg-lime-300 px-6 py-14 text-center text-slate-950 sm:px-12 sm:py-20">
+          <div class="pointer-events-none absolute -right-10 -top-24 h-72 w-72 rounded-full border-[35px] border-slate-950/5" />
+          <div class="pointer-events-none absolute -bottom-36 -left-10 h-72 w-72 rounded-full border-[35px] border-slate-950/5" />
+          <p class="relative text-xs font-black uppercase tracking-[0.35em]">The next game is yours</p>
+          <h2 class="relative mx-auto mt-4 max-w-4xl text-4xl font-black uppercase leading-[0.9] tracking-tight sm:text-7xl">Enough talking.<br />Let's play.</h2>
+          <p class="relative mx-auto mt-5 max-w-md text-sm font-semibold leading-6 text-slate-800">Get your players together and get the games moving. No account needed to jump in.</p>
+          <button type="button" class="relative mt-8 inline-flex items-center gap-3 rounded-xl bg-slate-950 px-8 py-4 text-sm font-black uppercase tracking-wider text-white shadow-[0_6px_0_#52612b] transition hover:translate-y-1 hover:shadow-[0_2px_0_#52612b]" @click="launchSession">
+            <Play class="h-4 w-4 fill-current" /> Start a session <ArrowRight class="h-4 w-4" />
+          </button>
         </div>
       </section>
     </main>
 
-    <!-- Footer -->
-    <footer class="border-t border-slate-200 bg-white">
-      <div
-        class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500"
-      >
-        <div class="flex items-center gap-2 font-semibold text-slate-700">
-          <Users class="w-4 h-4 text-[#16A34A]" />
-          <span>StackUp · Pickleball Stacking Manager</span>
-        </div>
-        <div class="flex items-center gap-4 font-semibold">
-          <button
-            type="button"
-            class="hover:text-[#14213D] transition-colors"
-            @click="handleTryGuest"
-          >
-            Start Guest Session
-          </button>
-          <RouterLink to="/login" class="hover:text-[#14213D] transition-colors">
-            Sign in
-          </RouterLink>
-        </div>
+    <footer class="border-t border-white/10 px-5 py-7 sm:px-8">
+      <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">
+        <div class="flex items-center gap-2 text-sm font-black tracking-tight">STACKUP<span class="text-lime-300">.</span><span class="font-medium text-slate-500">Pickleball Stacking Manager</span></div>
+        <p class="text-xs font-medium text-slate-500">Made for the people who came to play.</p>
       </div>
     </footer>
   </div>

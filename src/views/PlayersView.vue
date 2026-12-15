@@ -104,10 +104,10 @@ const statusFilterOptions: Array<{
   dot?: string
 }> = [
   { key: 'all', label: 'All' },
-  { key: 'Playing', label: 'On Court', dot: 'bg-sky-500' },
-  { key: 'Winners', label: 'Winners', dot: 'bg-emerald-500' },
-  { key: 'Waiting', label: 'Waiting', dot: 'bg-amber-500' },
-  { key: 'Losers', label: 'Losers', dot: 'bg-rose-500' },
+  { key: 'Playing', label: 'On Court', dot: 'bg-sky-400' },
+  { key: 'Winners', label: 'Winners', dot: 'bg-lime-300' },
+  { key: 'Waiting', label: 'Waiting', dot: 'bg-orange-300' },
+  { key: 'Losers', label: 'Losers', dot: 'bg-rose-400' },
   { key: 'Inactive', label: 'Sitting Out', dot: 'bg-slate-400' },
 ]
 
@@ -148,12 +148,12 @@ const lifetimeLeaderboard = computed<LeaderboardEntry[]>(() =>
 )
 
 const savedAvatarColors = [
-  'bg-emerald-600 text-white',
-  'bg-sky-600 text-white',
-  'bg-amber-500 text-white',
-  'bg-indigo-600 text-white',
-  'bg-rose-500 text-white',
-  'bg-teal-600 text-white',
+  'bg-lime-300 text-slate-950',
+  'bg-sky-300 text-slate-950',
+  'bg-orange-300 text-slate-950',
+  'bg-fuchsia-300 text-slate-950',
+  'bg-amber-300 text-slate-950',
+  'bg-emerald-300 text-slate-950',
 ]
 
 function avatarColorForName(name: string) {
@@ -176,41 +176,41 @@ function statusTheme(status: SessionPlayer['currentStatus']) {
   switch (status) {
     case 'Playing':
       return {
-        avatar: 'bg-sky-600 text-white',
-        strip: 'bg-sky-500',
-        pill: 'bg-sky-50 text-sky-700 border-sky-200/80',
-        dot: 'bg-sky-500',
+        avatar: 'bg-sky-300 text-slate-950',
+        strip: 'bg-sky-300',
+        pill: 'bg-sky-300/15 text-sky-300 border-sky-300/30',
+        dot: 'bg-sky-300',
         label: 'On Court',
       }
     case 'Winners':
       return {
-        avatar: 'bg-[#16A34A] text-white',
-        strip: 'bg-[#16A34A]',
-        pill: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-        dot: 'bg-emerald-500',
+        avatar: 'bg-lime-300 text-slate-950',
+        strip: 'bg-lime-300',
+        pill: 'bg-lime-300/15 text-lime-300 border-lime-300/30',
+        dot: 'bg-lime-300',
         label: 'Winners',
       }
     case 'Losers':
       return {
-        avatar: 'bg-[#E11D48] text-white',
-        strip: 'bg-[#E11D48]',
-        pill: 'bg-rose-50 text-rose-700 border-rose-200/80',
-        dot: 'bg-rose-500',
+        avatar: 'bg-rose-400 text-slate-950',
+        strip: 'bg-rose-400',
+        pill: 'bg-rose-400/15 text-rose-300 border-rose-400/30',
+        dot: 'bg-rose-400',
         label: 'Losers',
       }
     case 'Waiting':
       return {
-        avatar: 'bg-[#F59E0B] text-white',
-        strip: 'bg-[#F59E0B]',
-        pill: 'bg-amber-50 text-amber-800 border-amber-200/80',
-        dot: 'bg-amber-500',
+        avatar: 'bg-orange-300 text-slate-950',
+        strip: 'bg-orange-300',
+        pill: 'bg-orange-300/15 text-orange-300 border-orange-300/30',
+        dot: 'bg-orange-300',
         label: 'Waiting',
       }
     default:
       return {
-        avatar: 'bg-slate-400 text-white',
-        strip: 'bg-slate-300',
-        pill: 'bg-slate-100 text-slate-600 border-slate-200',
+        avatar: 'bg-white/15 text-slate-300',
+        strip: 'bg-slate-500',
+        pill: 'bg-white/5 text-slate-400 border-white/10',
         dot: 'bg-slate-400',
         label: 'Sitting Out',
       }
@@ -394,610 +394,566 @@ async function handleSwitchPlayers(payload: { playerAId: string; playerBId: stri
 </script>
 
 <template>
-  <div class="space-y-4 sm:space-y-5">
-    <!-- Fun Mobile-First Header -->
-    <div class="flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div
-          class="w-9 h-9 rounded-xl bg-[#0F1D33] flex items-center justify-center shrink-0 shadow-sm"
-        >
-          <Users class="w-4 h-4 text-[#BEF264]" />
-        </div>
-        <h1 class="text-xl sm:text-2xl font-black text-[#0F1D33] tracking-tight truncate">
-          Players
-        </h1>
-      </div>
+  <div
+    class="min-h-screen bg-[#101a2b] text-white selection:bg-lime-300 selection:text-slate-950"
+    style="background-image: radial-gradient(#ffffff14 1px, transparent 1px); background-size: 22px 22px;"
+  >
+    <div class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <!-- Page heading banner -->
+      <section class="relative overflow-hidden rounded-[2rem] border border-white/15 bg-[#1b2a40] p-6 shadow-[0_24px_80px_#0007] sm:p-8">
+        <div class="pointer-events-none absolute -right-20 -top-20 h-60 w-60 rounded-full bg-lime-300/10 blur-3xl" />
+        <div class="pointer-events-none absolute -bottom-24 -left-20 h-60 w-60 rounded-full bg-sky-400/10 blur-3xl" />
 
-      <div class="flex items-center gap-2 shrink-0">
-        <button
-          v-if="
-            activeTab === 'session' &&
-            activeBundle &&
-            isOrganizer &&
-            authStore.isRegistered &&
-            playersStore.savedPlayers.length > 0
-          "
-          type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-[#14213D] hover:bg-slate-50 transition-colors"
-          @click="showAddSavedToSession = true"
-        >
-          <BookmarkPlus class="w-3.5 h-3.5 text-sky-600" />
-          <span class="hidden sm:inline">From Roster</span>
-          <span class="sm:hidden">Roster</span>
-        </button>
-
-        <AppButton
-          v-if="activeTab === 'session' && activeBundle && isOrganizer"
-          variant="winner"
-          size="sm"
-          @click="openAddSessionPlayer"
-        >
-          <UserPlus class="w-4 h-4" />
-          <span>Add Player</span>
-        </AppButton>
-
-        <AppButton
-          v-if="activeTab === 'saved' && authStore.isRegistered"
-          variant="winner"
-          size="sm"
-          @click="openAddSavedPlayer"
-        >
-          <Plus class="w-4 h-4" />
-          <span>Add Regular</span>
-        </AppButton>
-      </div>
-    </div>
-
-    <!-- Mobile-First Segmented Tabs -->
-    <div class="grid grid-cols-3 sm:inline-flex p-1 rounded-2xl bg-slate-200/70 gap-1">
-      <button
-        type="button"
-        class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all"
-        :class="
-          activeTab === 'session'
-            ? 'bg-white text-[#0F1D33] shadow-sm'
-            : 'text-slate-600 hover:text-slate-900'
-        "
-        @click="activeTab = 'session'"
-      >
-        <Users class="w-3.5 h-3.5 shrink-0" />
-        <span>Session</span>
-        <span
-          class="px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none"
-          :class="
-            activeTab === 'session'
-              ? 'bg-emerald-100 text-emerald-700'
-              : 'bg-slate-300/60 text-slate-600'
-          "
-        >
-          {{ sessionPlayers.length }}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all"
-        :class="
-          activeTab === 'saved'
-            ? 'bg-white text-[#0F1D33] shadow-sm'
-            : 'text-slate-600 hover:text-slate-900'
-        "
-        @click="activeTab = 'saved'"
-      >
-        <BookmarkPlus class="w-3.5 h-3.5 shrink-0" />
-        <span>Roster</span>
-        <span
-          class="px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none"
-          :class="
-            activeTab === 'saved'
-              ? 'bg-sky-100 text-sky-700'
-              : 'bg-slate-300/60 text-slate-600'
-          "
-        >
-          {{ playersStore.savedPlayers.length }}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all"
-        :class="
-          activeTab === 'leaderboard'
-            ? 'bg-white text-[#0F1D33] shadow-sm'
-            : 'text-slate-600 hover:text-slate-900'
-        "
-        @click="activeTab = 'leaderboard'"
-      >
-        <Trophy class="w-3.5 h-3.5 shrink-0 text-amber-500" />
-        <span>Ranks</span>
-      </button>
-    </div>
-
-    <!-- Search + Playful Filter Pills -->
-    <div v-if="activeTab !== 'leaderboard'" class="space-y-2.5">
-      <div class="relative">
-        <Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <input
-          v-model="searchQuery"
-          type="text"
-          placeholder="Find a player..."
-          class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-slate-200/90 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#16A34A]/20 focus:border-[#16A34A] shadow-xs"
-        />
-      </div>
-
-      <!-- Scrollable Status Chips (Session Tab) -->
-      <div
-        v-if="activeTab === 'session' && activeBundle && sessionPlayers.length > 0"
-        class="flex items-center gap-1.5 overflow-x-auto pb-0.5"
-      >
-        <button
-          v-for="opt in statusFilterOptions"
-          :key="opt.key"
-          type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all shrink-0"
-          :class="
-            statusFilter === opt.key
-              ? 'bg-[#0F1D33] text-white border-[#0F1D33] shadow-xs'
-              : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-          "
-          @click="statusFilter = opt.key"
-        >
-          <span v-if="opt.dot" class="w-2 h-2 rounded-full" :class="opt.dot" />
-          <span>{{ opt.label }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- TAB 1: Active Session Players -->
-    <template v-if="activeTab === 'session'">
-      <!-- No Session Empty Card -->
-      <div
-        v-if="!activeBundle"
-        class="court-apron rounded-3xl p-4 sm:p-6 shadow-md border border-emerald-900/20"
-      >
-        <div class="rounded-2xl bg-white/95 p-6 text-center shadow-lg">
-          <div
-            class="w-12 h-12 rounded-2xl bg-[#0F1D33] text-[#BEF264] flex items-center justify-center mx-auto mb-3"
-          >
-            <Users class="w-6 h-6" />
+        <div class="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div class="min-w-0">
+            <div class="mb-2 inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.3em] text-lime-300">
+              <Users class="h-3.5 w-3.5" />
+              <span>The lineup</span>
+            </div>
+            <h1 class="text-4xl font-black uppercase leading-[0.92] tracking-tight sm:text-6xl">
+              Players<span class="text-lime-300">.</span>
+            </h1>
+            <p class="mt-2.5 max-w-lg text-sm leading-6 text-slate-300 sm:text-base">
+              Manage tonight's crew, keep your regulars close, and see who's on a winning run.
+            </p>
           </div>
-          <h2 class="text-lg font-black text-[#0F1D33]">No active session yet</h2>
-          <p class="text-sm text-slate-500 mt-1 max-w-xs mx-auto">
-            Create an open-play session first to start adding players.
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              v-if="activeTab === 'session' && activeBundle && isOrganizer && authStore.isRegistered && playersStore.savedPlayers.length > 0"
+              type="button"
+              class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-xs font-black uppercase tracking-wider text-white transition hover:border-sky-300/50 hover:bg-white/15"
+              @click="showAddSavedToSession = true"
+            >
+              <BookmarkPlus class="h-4 w-4 text-sky-300" />
+              <span>From Roster</span>
+            </button>
+
+            <button
+              v-if="activeTab === 'session' && activeBundle && isOrganizer"
+              type="button"
+              class="inline-flex items-center gap-2 rounded-xl bg-lime-300 px-5 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_5px_0_#84a91f] transition hover:translate-y-0.5 hover:bg-lime-200 active:translate-y-[5px] active:shadow-none"
+              @click="openAddSessionPlayer"
+            >
+              <UserPlus class="h-4 w-4" />
+              <span>Add Player</span>
+            </button>
+
+            <button
+              v-if="activeTab === 'saved' && authStore.isRegistered"
+              type="button"
+              class="inline-flex items-center gap-2 rounded-xl bg-lime-300 px-5 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_5px_0_#84a91f] transition hover:translate-y-0.5 hover:bg-lime-200 active:translate-y-[5px] active:shadow-none"
+              @click="openAddSavedPlayer"
+            >
+              <Plus class="h-4 w-4" />
+              <span>Add Regular</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="relative mt-6 grid grid-cols-3 gap-3 border-t border-white/10 pt-5">
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">Session</p>
+            <p class="mt-1 text-2xl font-black tabular-nums text-white">
+              {{ sessionPlayers.length }}
+              <span class="ml-1 text-xs font-bold uppercase tracking-wider text-slate-400">players</span>
+            </p>
+          </div>
+          <div class="border-l border-white/10 pl-4">
+            <p class="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">Regulars</p>
+            <p class="mt-1 text-2xl font-black tabular-nums text-sky-300">
+              {{ playersStore.savedPlayers.length }}
+              <span class="ml-1 text-xs font-bold uppercase tracking-wider text-slate-400">saved</span>
+            </p>
+          </div>
+          <div class="border-l border-white/10 pl-4">
+            <p class="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">View</p>
+            <p class="mt-1 text-2xl font-black uppercase text-lime-300">
+              {{ activeTab === 'session' ? 'Live' : activeTab === 'saved' ? 'Roster' : 'Ranks' }}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Navigation Tabs -->
+      <div class="grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-[#1b2a40] p-1.5 sm:inline-flex">
+        <button
+          type="button"
+          class="flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition sm:min-w-[140px]"
+          :class="activeTab === 'session' ? 'bg-lime-300 text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-white/5 hover:text-white'"
+          @click="activeTab = 'session'"
+        >
+          <Users class="h-4 w-4" />
+          <span>Session</span>
+          <span
+            class="rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums"
+            :class="activeTab === 'session' ? 'bg-slate-950 text-lime-300' : 'bg-white/10 text-slate-300'"
+          >
+            {{ sessionPlayers.length }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition sm:min-w-[140px]"
+          :class="activeTab === 'saved' ? 'bg-sky-300 text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-white/5 hover:text-white'"
+          @click="activeTab = 'saved'"
+        >
+          <BookmarkPlus class="h-4 w-4" />
+          <span>Roster</span>
+          <span
+            class="rounded-full px-2 py-0.5 text-[10px] font-black tabular-nums"
+            :class="activeTab === 'saved' ? 'bg-slate-950 text-sky-300' : 'bg-white/10 text-slate-300'"
+          >
+            {{ playersStore.savedPlayers.length }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider transition sm:min-w-[140px]"
+          :class="activeTab === 'leaderboard' ? 'bg-orange-300 text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-white/5 hover:text-white'"
+          @click="activeTab = 'leaderboard'"
+        >
+          <Trophy class="h-4 w-4" />
+          <span>Ranks</span>
+        </button>
+      </div>
+
+      <!-- Search and Status Filters -->
+      <section v-if="activeTab !== 'leaderboard'" class="space-y-3">
+        <div class="relative">
+          <Search class="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Search players by name..."
+            class="w-full rounded-2xl border border-white/15 bg-[#1b2a40] py-3.5 pl-11 pr-4 text-sm font-bold text-white outline-none transition placeholder:font-medium placeholder:text-slate-400 focus:border-lime-300 focus:ring-4 focus:ring-lime-300/15"
+          />
+        </div>
+
+        <div
+          v-if="activeTab === 'session' && activeBundle && sessionPlayers.length > 0"
+          class="flex gap-2 overflow-x-auto pb-1"
+        >
+          <button
+            v-for="opt in statusFilterOptions"
+            :key="opt.key"
+            type="button"
+            class="inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-[11px] font-black uppercase tracking-wider transition"
+            :class="
+              statusFilter === opt.key
+                ? 'border-lime-300 bg-lime-300 text-slate-950'
+                : 'border-white/10 bg-[#1b2a40] text-slate-300 hover:border-white/25 hover:text-white'
+            "
+            @click="statusFilter = opt.key"
+          >
+            <span v-if="opt.dot" class="h-2 w-2 rounded-full" :class="statusFilter === opt.key ? 'bg-slate-950' : opt.dot" />
+            <span>{{ opt.label }}</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Active Session Lineup -->
+      <template v-if="activeTab === 'session'">
+        <section
+          v-if="!activeBundle"
+          class="rounded-[2rem] border border-white/15 bg-[#1b2a40] p-6 shadow-[0_24px_80px_#0007] sm:p-10"
+        >
+          <div class="rounded-[1.5rem] border border-dashed border-white/20 bg-[#101a2b]/60 px-6 py-12 text-center">
+            <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-lime-300 text-slate-950 shadow-[4px_4px_0_#ffffff25]">
+              <Users class="h-7 w-7" />
+            </div>
+            <p class="text-[10px] font-black uppercase tracking-[0.25em] text-lime-300">Ready when you are</p>
+            <h2 class="mt-2 text-2xl font-black uppercase tracking-tight text-white">No active session yet</h2>
+            <p class="mx-auto mt-2 max-w-sm text-sm text-slate-300">
+              Create an open-play session first, then bring your players onto the court.
+            </p>
+            <div class="mt-6 flex justify-center">
+              <button
+                type="button"
+                class="inline-flex items-center gap-2 rounded-xl bg-lime-300 px-6 py-3.5 text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_6px_0_#84a91f] transition hover:translate-y-0.5 hover:bg-lime-200 active:translate-y-[6px] active:shadow-none"
+                @click="showCreateSession = true"
+              >
+                <Plus class="h-4 w-4" />
+                <span>Create Session</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section
+          v-else-if="filteredSessionPlayers.length === 0"
+          class="rounded-[2rem] border border-dashed border-white/20 bg-[#1b2a40] px-6 py-12 text-center"
+        >
+          <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-lime-300/15 text-lime-300">
+            <Sparkles class="h-7 w-7" />
+          </div>
+          <h3 class="text-xl font-black uppercase tracking-tight text-white">
+            {{ sessionPlayers.length === 0 ? 'Build your lineup.' : 'No players found.' }}
+          </h3>
+          <p class="mx-auto mt-1 max-w-sm text-sm text-slate-400">
+            {{
+              sessionPlayers.length === 0
+                ? 'Add at least four players to fill your first court.'
+                : 'Try a different name or status filter.'
+            }}
           </p>
-          <div class="mt-4 max-w-xs mx-auto">
-            <AppButton variant="winner" size="md" full-width @click="showCreateSession = true">
-              <Plus class="w-4 h-4" />
-              <span>Create Session</span>
+          <div v-if="sessionPlayers.length === 0 && isOrganizer" class="mt-6 flex justify-center">
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 rounded-xl bg-lime-300 px-5 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_5px_0_#84a91f] transition hover:translate-y-0.5 hover:bg-lime-200"
+              @click="openAddSessionPlayer"
+            >
+              <UserPlus class="h-4 w-4" />
+              <span>Add First Player</span>
+            </button>
+          </div>
+        </section>
+
+        <section v-else class="space-y-4">
+          <div class="flex items-center justify-between px-1">
+            <div>
+              <p class="text-[10px] font-black uppercase tracking-[0.25em] text-lime-300">TONIGHT'S LINEUP</p>
+              <h2 class="text-xl font-black uppercase tracking-tight text-white sm:text-2xl">
+                On the roster <span class="text-slate-400">({{ filteredSessionPlayers.length }})</span>
+              </h2>
+            </div>
+            <span class="rounded-full border border-lime-300/30 bg-lime-300/10 px-3.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-lime-300">
+              Live session
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <article
+              v-for="player in filteredSessionPlayers"
+              :key="player.id"
+              class="group relative flex min-w-0 items-center gap-3.5 overflow-visible rounded-2xl border border-white/15 bg-[#1b2a40] p-4 shadow-lg transition hover:-translate-y-0.5 hover:border-white/30"
+            >
+              <span
+                class="absolute bottom-3.5 left-0 top-3.5 w-1 rounded-r-full"
+                :class="statusTheme(player.currentStatus).strip"
+              />
+
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center gap-3.5 text-left"
+                @click="profilePlayer = player"
+              >
+                <span
+                  class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-xs font-black shadow-md"
+                  :class="statusTheme(player.currentStatus).avatar"
+                >
+                  {{ playerInitials(player.name) }}
+                </span>
+
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-center gap-2">
+                    <span class="truncate text-sm font-black uppercase tracking-tight text-white">
+                      {{ player.name }}
+                    </span>
+                    <span
+                      v-if="player.isGuestPlayer"
+                      class="shrink-0 rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-300"
+                    >
+                      Guest
+                    </span>
+                  </span>
+
+                  <span class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <span
+                      class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-wider leading-none"
+                      :class="statusTheme(player.currentStatus).pill"
+                    >
+                      <span class="h-1.5 w-1.5 rounded-full" :class="statusTheme(player.currentStatus).dot" />
+                      {{ statusTheme(player.currentStatus).label }}
+                    </span>
+                    <span class="rounded-full border border-fuchsia-300/25 bg-fuchsia-300/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider leading-none text-fuchsia-300">
+                      Skill {{ (player.skillRating ?? DEFAULT_SKILL_RATING).toFixed(2) }}
+                    </span>
+                  </span>
+
+                  <span class="mt-2 block text-[11px] font-bold text-slate-400">
+                    <template v-if="player.totalGames > 0">
+                      <span class="text-lime-300">{{ player.wins }}W</span>
+                      ·
+                      <span class="text-rose-400">{{ player.losses }}L</span>
+                      · {{ formatWinPercentage(player.wins, player.totalGames) }} win rate
+                    </template>
+                    <template v-else>New to the lineup</template>
+                  </span>
+                </span>
+              </button>
+
+              <div v-if="isOrganizer" class="relative shrink-0">
+                <button
+                  type="button"
+                  title="Player options"
+                  class="rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
+                  :class="openMenuPlayerId === player.id ? 'border-lime-300/50 bg-white/10 text-lime-300' : ''"
+                  @click.stop="togglePlayerMenu(player.id)"
+                >
+                  <MoreHorizontal class="h-5 w-5" />
+                </button>
+
+                <div
+                  v-if="openMenuPlayerId === player.id"
+                  class="absolute right-0 z-30 mt-2 w-52 overflow-hidden rounded-2xl border border-white/15 bg-[#101a2b] py-1.5 shadow-2xl"
+                  @click.stop
+                >
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                    @click="() => { closeMenus(); profilePlayer = player }"
+                  >
+                    <BarChart2 class="h-4 w-4 text-sky-300" />
+                    <span>View Stats</span>
+                  </button>
+
+                  <template v-if="player.currentStatus !== 'Playing' && player.currentStatus !== 'Inactive'">
+                    <div class="my-1 border-t border-white/10" />
+                    <button
+                      v-for="dest in otherStacksFor(player.currentStack)"
+                      :key="dest.key"
+                      type="button"
+                      class="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                      @click="() => { closeMenus(); handleMoveStack(player.id, dest.key) }"
+                    >
+                      <ArrowRight class="h-4 w-4 text-lime-300" />
+                      <span>Move to {{ dest.label }}</span>
+                    </button>
+                  </template>
+
+                  <div class="my-1 border-t border-white/10" />
+
+                  <button
+                    v-if="player.currentStatus !== 'Inactive'"
+                    type="button"
+                    class="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                    @click="() => { closeMenus(); switchPreselectedId = player.id; showSwitchModal = true }"
+                  >
+                    <ArrowLeftRight class="h-4 w-4 text-sky-300" />
+                    <span>Swap Player</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                    @click="() => { closeMenus(); openEditSessionPlayer(player) }"
+                  >
+                    <Edit3 class="h-4 w-4 text-orange-300" />
+                    <span>Rename</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-200 transition hover:bg-white/10"
+                    @click="() => { closeMenus(); handleToggleActive(player) }"
+                  >
+                    <UserCheck v-if="player.currentStatus === 'Inactive'" class="h-4 w-4 text-lime-300" />
+                    <UserMinus v-else class="h-4 w-4 text-orange-300" />
+                    <span>{{ player.currentStatus === 'Inactive' ? 'Rejoin Queue' : 'Sit Out' }}</span>
+                  </button>
+
+                  <div class="my-1 border-t border-white/10" />
+
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-rose-300 transition hover:bg-rose-400/10"
+                    @click="() => { closeMenus(); deleteConfirm = { open: true, scope: 'session', id: player.id, name: player.name } }"
+                  >
+                    <Trash2 class="h-4 w-4" />
+                    <span>Remove Player</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </template>
+
+      <!-- Saved Roster -->
+      <template v-else-if="activeTab === 'saved'">
+        <section
+          v-if="!authStore.isRegistered"
+          class="rounded-[2rem] border border-white/15 bg-[#1b2a40] px-6 py-12 text-center shadow-xl"
+        >
+          <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-300 text-slate-950 shadow-[4px_4px_0_#ffffff25]">
+            <BookmarkPlus class="h-7 w-7" />
+          </div>
+          <p class="text-[10px] font-black uppercase tracking-[0.25em] text-sky-300">Your regular crew</p>
+          <h3 class="mt-2 text-2xl font-black uppercase tracking-tight text-white">Keep your crew close.</h3>
+          <p class="mx-auto mt-2 max-w-sm text-sm text-slate-300">
+            Create a free account to save regulars, add them to future sessions in one tap, and track lifetime wins.
+          </p>
+          <div class="mt-6 flex justify-center">
+            <AppButton variant="winner" size="md" @click="router.push('/register')">
+              <Plus class="h-4 w-4" />
+              <span>Create Free Account</span>
             </AppButton>
           </div>
-        </div>
-      </div>
+        </section>
 
-      <!-- No Players / No Matches Empty Card -->
-      <div
-        v-else-if="filteredSessionPlayers.length === 0"
-        class="rounded-3xl bg-white border-2 border-dashed border-slate-200 p-8 text-center"
-      >
-        <div
-          class="w-12 h-12 rounded-2xl bg-emerald-50 text-[#16A34A] flex items-center justify-center mx-auto mb-3"
+        <section
+          v-else-if="filteredSavedPlayers.length === 0"
+          class="rounded-[2rem] border border-dashed border-white/20 bg-[#1b2a40] px-6 py-12 text-center"
         >
-          <Sparkles class="w-6 h-6" />
-        </div>
-        <h3 class="text-base font-extrabold text-[#14213D]">
-          {{ sessionPlayers.length === 0 ? 'Add players to kick off!' : 'No matching players' }}
-        </h3>
-        <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-xs mx-auto">
-          {{
-            sessionPlayers.length === 0
-              ? 'Drop in at least 4 players so you can fill your first pickleball court.'
-              : 'Try another search or tap All above.'
-          }}
-        </p>
-        <div v-if="sessionPlayers.length === 0 && isOrganizer" class="mt-4 flex justify-center">
-          <AppButton variant="winner" size="md" @click="openAddSessionPlayer">
-            <UserPlus class="w-4 h-4" />
-            <span>Add First Player</span>
-          </AppButton>
-        </div>
-      </div>
-
-      <!-- Fun Playful Session Player Cards -->
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        <div
-          v-for="player in filteredSessionPlayers"
-          :key="player.id"
-          class="relative bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-3 p-3.5 pl-4"
-        >
-          <!-- Colorful Left Status Accent Bar -->
-          <span
-            class="absolute left-0 top-3 bottom-3 w-1 rounded-r-full"
-            :class="statusTheme(player.currentStatus).strip"
-          />
-
-          <!-- Tappable Left Area -> Opens Stats Profile -->
-          <button
-            type="button"
-            class="flex items-center gap-3 min-w-0 flex-1 text-left"
-            @click="profilePlayer = player"
-          >
-            <div
-              class="w-11 h-11 rounded-2xl font-black text-sm flex items-center justify-center shrink-0 shadow-xs"
-              :class="statusTheme(player.currentStatus).avatar"
-            >
-              {{ playerInitials(player.name) }}
-            </div>
-
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <p class="text-sm sm:text-base font-extrabold text-[#0F1D33] truncate leading-tight">
-                  {{ player.name }}
-                </p>
-                <span
-                  v-if="player.isGuestPlayer"
-                  class="px-1.5 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-500 shrink-0"
-                >
-                  Guest
-                </span>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                <span
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border leading-none"
-                  :class="statusTheme(player.currentStatus).pill"
-                >
-                  <span
-                    class="w-1.5 h-1.5 rounded-full"
-                    :class="statusTheme(player.currentStatus).dot"
-                  />
-                  {{ statusTheme(player.currentStatus).label }}
-                </span>
-
-                <span
-                  class="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold"
-                >
-                  Skill {{ (player.skillRating ?? DEFAULT_SKILL_RATING).toFixed(2) }}
-                </span>
-
-                <span
-                  v-if="player.totalGames > 0"
-                  class="text-[11px] font-bold text-slate-500"
-                >
-                  <span class="text-[#16A34A]">{{ player.wins }}W</span>–<span
-                    class="text-[#E11D48]"
-                  >{{ player.losses }}L</span>
-                  <span class="text-slate-400 font-semibold ml-1">
-                    ({{ formatWinPercentage(player.wins, player.totalGames) }})
-                  </span>
-                </span>
-                <span v-else class="text-[11px] font-semibold text-slate-400">
-                  Ready
-                </span>
-              </div>
-            </div>
-          </button>
-
-          <!-- Clean Single Action Menu Button -->
-          <div v-if="isOrganizer" class="relative shrink-0">
+          <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-300/15 text-sky-300">
+            <BookmarkPlus class="h-7 w-7" />
+          </div>
+          <h3 class="text-xl font-black uppercase tracking-tight text-white">
+            {{ playersStore.savedPlayers.length === 0 ? 'No regulars saved yet.' : 'No players found.' }}
+          </h3>
+          <p class="mx-auto mt-1 max-w-sm text-sm text-slate-400">
+            Save your regular pickleball crew and bring them into your next session in seconds.
+          </p>
+          <div v-if="playersStore.savedPlayers.length === 0" class="mt-6 flex justify-center">
             <button
               type="button"
-              title="Player options"
-              class="p-2 rounded-xl text-slate-400 hover:text-[#0F1D33] hover:bg-slate-100 transition-colors"
-              :class="openMenuPlayerId === player.id ? 'bg-slate-100 text-[#0F1D33]' : ''"
-              @click.stop="togglePlayerMenu(player.id)"
+              class="inline-flex items-center gap-2 rounded-xl bg-lime-300 px-5 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_5px_0_#84a91f] transition hover:translate-y-0.5 hover:bg-lime-200"
+              @click="openAddSavedPlayer"
             >
-              <MoreHorizontal class="w-4 h-4" />
+              <Plus class="h-4 w-4" />
+              <span>Add First Regular</span>
             </button>
+          </div>
+        </section>
 
-            <!-- Tidy Popover Menu -->
-            <div
-              v-if="openMenuPlayerId === player.id"
-              class="absolute right-0 mt-1.5 w-48 rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 z-30"
-              @click.stop
+        <section v-else class="space-y-4">
+          <div class="px-1">
+            <p class="text-[10px] font-black uppercase tracking-[0.25em] text-sky-300">SAVED PLAYERS</p>
+            <h2 class="text-xl font-black uppercase tracking-tight text-white sm:text-2xl">
+              Your regular crew <span class="text-slate-400">({{ filteredSavedPlayers.length }})</span>
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <article
+              v-for="sp in filteredSavedPlayers"
+              :key="sp.id"
+              class="flex min-w-0 items-center gap-3.5 rounded-2xl border border-white/15 bg-[#1b2a40] p-4 shadow-lg transition hover:-translate-y-0.5 hover:border-white/30"
             >
               <button
                 type="button"
-                class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
-                @click="
-                  () => {
-                    closeMenus()
-                    profilePlayer = player
-                  }
-                "
+                class="flex min-w-0 flex-1 items-center gap-3.5 text-left"
+                @click="profilePlayer = sp"
               >
-                <BarChart2 class="w-3.5 h-3.5 text-sky-600" />
-                <span>View Stats</span>
+                <span
+                  class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-xs font-black shadow-md"
+                  :class="avatarColorForName(sp.name)"
+                >
+                  {{ playerInitials(sp.name) }}
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm font-black uppercase tracking-tight text-white">
+                    {{ sp.name }}
+                  </span>
+                  <span class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <span class="rounded-full border border-sky-300/25 bg-sky-300/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-sky-300">
+                      Skill {{ (sp.skillRating ?? DEFAULT_SKILL_RATING).toFixed(2) }}
+                    </span>
+                    <span v-if="sp.totalGames > 0" class="text-[11px] font-bold text-slate-400">
+                      <span class="text-lime-300">{{ sp.wins }}W</span>
+                      ·
+                      <span class="text-rose-400">{{ sp.losses }}L</span>
+                      · {{ formatWinPercentage(sp.wins, sp.totalGames) }}
+                    </span>
+                    <span v-else class="text-[11px] font-bold text-slate-500">No games yet</span>
+                  </span>
+                </span>
               </button>
 
-              <template
-                v-if="player.currentStatus !== 'Playing' && player.currentStatus !== 'Inactive'"
-              >
-                <div class="my-1 border-t border-slate-100" />
+              <div class="flex shrink-0 items-center gap-1">
                 <button
-                  v-for="dest in otherStacksFor(player.currentStack)"
-                  :key="dest.key"
                   type="button"
-                  class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
-                  @click="
-                    () => {
-                      closeMenus()
-                      handleMoveStack(player.id, dest.key)
-                    }
-                  "
+                  title="Rename player"
+                  class="rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
+                  @click="openEditSavedPlayer(sp)"
                 >
-                  <ArrowRight class="w-3.5 h-3.5 text-slate-400" />
-                  <span>Move to {{ dest.label }}</span>
+                  <Edit3 class="h-4 w-4" />
                 </button>
-              </template>
-
-              <div class="my-1 border-t border-slate-100" />
-
-              <button
-                v-if="player.currentStatus !== 'Inactive'"
-                type="button"
-                class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
-                @click="
-                  () => {
-                    closeMenus()
-                    switchPreselectedId = player.id
-                    showSwitchModal = true
-                  }
-                "
-              >
-                <ArrowLeftRight class="w-3.5 h-3.5 text-slate-400" />
-                <span>Swap Player</span>
-              </button>
-
-              <button
-                type="button"
-                class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
-                @click="
-                  () => {
-                    closeMenus()
-                    openEditSessionPlayer(player)
-                  }
-                "
-              >
-                <Edit3 class="w-3.5 h-3.5 text-slate-400" />
-                <span>Rename</span>
-              </button>
-
-              <button
-                type="button"
-                class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
-                @click="
-                  () => {
-                    closeMenus()
-                    handleToggleActive(player)
-                  }
-                "
-              >
-                <UserCheck
-                  v-if="player.currentStatus === 'Inactive'"
-                  class="w-3.5 h-3.5 text-[#16A34A]"
-                />
-                <UserMinus v-else class="w-3.5 h-3.5 text-amber-600" />
-                <span>{{ player.currentStatus === 'Inactive' ? 'Rejoin Queue' : 'Sit Out' }}</span>
-              </button>
-
-              <div class="my-1 border-t border-slate-100" />
-
-              <button
-                type="button"
-                class="w-full px-3.5 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5"
-                @click="
-                  () => {
-                    closeMenus()
-                    deleteConfirm = {
-                      open: true,
-                      scope: 'session',
-                      id: player.id,
-                      name: player.name,
-                    }
-                  }
-                "
-              >
-                <Trash2 class="w-3.5 h-3.5" />
-                <span>Remove</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  title="Delete saved player"
+                  class="rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 transition hover:border-rose-400/40 hover:bg-rose-400/10 hover:text-rose-300"
+                  @click="deleteConfirm = { open: true, scope: 'saved', id: sp.id, name: sp.name }"
+                >
+                  <Trash2 class="h-4 w-4" />
+                </button>
+              </div>
+            </article>
           </div>
+        </section>
+      </template>
+
+      <!-- Leaderboards -->
+      <template v-else>
+        <div class="px-1">
+          <p class="text-[10px] font-black uppercase tracking-[0.25em] text-orange-300">THE SCOREBOARD</p>
+          <h2 class="text-2xl font-black uppercase tracking-tight text-white sm:text-3xl">
+            Who's on top<span class="text-lime-300">?</span>
+          </h2>
         </div>
-      </div>
-    </template>
 
-    <!-- TAB 2: Saved Player Roster (Registered Accounts) -->
-    <template v-else-if="activeTab === 'saved'">
-      <div
-        v-if="!authStore.isRegistered"
-        class="rounded-3xl bg-white border border-slate-200/90 p-6 sm:p-8 text-center shadow-sm"
-      >
-        <div
-          class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-3"
-        >
-          <BookmarkPlus class="w-6 h-6" />
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <LeaderboardCard
+            title="Session Top Players"
+            :entries="sessionLeaderboard"
+            class="rounded-[1.75rem] border border-white/15 bg-[#1b2a40] p-5 shadow-xl"
+            @select="(entry) => { const found = sessionPlayers.find((p) => p.id === entry.id); if (found) profilePlayer = found }"
+          />
+          <LeaderboardCard
+            v-if="authStore.isRegistered"
+            title="All-Time Top Players"
+            :entries="lifetimeLeaderboard"
+            class="rounded-[1.75rem] border border-white/15 bg-[#1b2a40] p-5 shadow-xl"
+            @select="(entry) => { profilePlayer = entry }"
+          />
         </div>
-        <h3 class="text-lg font-black text-[#0F1D33]">Save your regular crew</h3>
-        <p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
-          Create a free account to save regulars once, add them to future sessions in one tap, and
-          track lifetime wins.
-        </p>
-        <div class="mt-5 flex justify-center">
-          <AppButton variant="winner" size="md" @click="router.push('/register')">
-            <Plus class="w-4 h-4" />
-            <span>Create Free Account</span>
-          </AppButton>
-        </div>
-      </div>
+      </template>
 
-      <div
-        v-else-if="filteredSavedPlayers.length === 0"
-        class="rounded-3xl bg-white border-2 border-dashed border-slate-200 p-8 text-center"
-      >
-        <div
-          class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto mb-3"
-        >
-          <BookmarkPlus class="w-6 h-6" />
-        </div>
-        <h3 class="text-base font-extrabold text-[#14213D]">
-          {{ playersStore.savedPlayers.length === 0 ? 'No saved regulars yet' : 'No matching players' }}
-        </h3>
-        <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-xs mx-auto">
-          Save your regular pickleball players so you can invite them in one tap next time.
-        </p>
-        <div v-if="playersStore.savedPlayers.length === 0" class="mt-4 flex justify-center">
-          <AppButton variant="winner" size="md" @click="openAddSavedPlayer">
-            <Plus class="w-4 h-4" />
-            <span>Add First Regular</span>
-          </AppButton>
-        </div>
-      </div>
-
-      <!-- Fun Mobile-First Saved Roster Cards -->
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-        <div
-          v-for="sp in filteredSavedPlayers"
-          :key="sp.id"
-          class="bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-all p-3.5 flex items-center justify-between gap-3"
-        >
-          <button
-            type="button"
-            class="flex items-center gap-3 min-w-0 flex-1 text-left"
-            @click="profilePlayer = sp"
-          >
-            <div
-              class="w-11 h-11 rounded-2xl font-black text-sm flex items-center justify-center shrink-0 shadow-xs"
-              :class="avatarColorForName(sp.name)"
-            >
-              {{ playerInitials(sp.name) }}
-            </div>
-            <div class="min-w-0">
-              <p class="text-sm sm:text-base font-extrabold text-[#0F1D33] truncate leading-tight">
-                {{ sp.name }}
-              </p>
-              <p class="text-xs font-bold text-slate-500 mt-1 flex flex-wrap items-center gap-1.5">
-                <span class="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">
-                  Skill {{ (sp.skillRating ?? DEFAULT_SKILL_RATING).toFixed(2) }}
-                </span>
-                <template v-if="sp.totalGames > 0">
-                  <span class="text-[#16A34A]">{{ sp.wins }}W</span>–<span
-                    class="text-[#E11D48]"
-                  >{{ sp.losses }}L</span>
-                  <span class="text-slate-400 font-semibold ml-1">
-                    · {{ formatWinPercentage(sp.wins, sp.totalGames) }}
-                  </span>
-                </template>
-                <template v-else>
-                  <span class="text-slate-400 font-semibold">No games yet</span>
-                </template>
-              </p>
-            </div>
-          </button>
-
-          <div class="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-[#0F1D33] transition-colors"
-              title="Rename player"
-              @click="openEditSavedPlayer(sp)"
-            >
-              <Edit3 class="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              class="p-2 rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-              title="Delete saved player"
-              @click="
-                deleteConfirm = {
-                  open: true,
-                  scope: 'saved',
-                  id: sp.id,
-                  name: sp.name,
-                }
-              "
-            >
-              <Trash2 class="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-    </template>
-
-    <!-- TAB 3: Leaderboards -->
-    <template v-else>
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
-        <LeaderboardCard
-          title="Session Top Players"
-          :entries="sessionLeaderboard"
-          @select="
-            (entry) => {
-              const found = sessionPlayers.find((p) => p.id === entry.id)
-              if (found) profilePlayer = found
-            }
-          "
-        />
-        <LeaderboardCard
-          v-if="authStore.isRegistered"
-          title="All-Time Top Players"
-          :entries="lifetimeLeaderboard"
-          @select="
-            (entry) => {
-              profilePlayer = entry
-            }
-          "
-        />
-      </div>
-    </template>
-
-    <!-- Modals -->
-    <PlayerFormModal
-      :open="playerModalState.open"
-      :mode="playerModalState.mode"
-      :initial-name="playerModalState.initialName"
-      :initial-skill-rating="playerModalState.initialSkillRating"
-      :loading="savingPlayer"
-      @close="playerModalState.open = false"
-      @submit="handlePlayerFormSubmit"
-    />
-
-    <AddSavedPlayersModal
-      :open="showAddSavedToSession"
-      :saved-players="playersStore.sortedSavedPlayers"
-      :existing-session-player-names="sessionPlayers.map((p) => p.name)"
-      @close="showAddSavedToSession = false"
-      @confirm="handleAddSavedPlayersToSession"
-    />
-
-    <SwitchPlayersModal
-      :open="showSwitchModal"
-      :players="sessionPlayers"
-      :preselected-player-id="switchPreselectedId"
-      @close="showSwitchModal = false"
-      @confirm="handleSwitchPlayers"
-    />
-
-    <PlayerProfileModal
-      :open="Boolean(profilePlayer)"
-      :player="profilePlayer"
-      :match-results="activeBundle?.matchResults ?? []"
-      :matches="activeBundle?.matches ?? []"
-      :players-by-id="matchmakingStore.playersById"
-      @close="profilePlayer = null"
-    />
-
-    <CreateSessionModal
-      :open="showCreateSession"
-      @close="showCreateSession = false"
-    />
-
-    <ConfirmDialog
-      :open="deleteConfirm.open"
-      title="Remove Player"
-      :message="`Are you sure you want to remove ${deleteConfirm.name}? This action cannot be undone.`"
-      confirm-label="Remove"
-      danger
-      @cancel="deleteConfirm.open = false"
-      @confirm="handleConfirmDelete"
-    />
+      <!-- Existing workflows and dialogs -->
+      <PlayerFormModal
+        :open="playerModalState.open"
+        :mode="playerModalState.mode"
+        :initial-name="playerModalState.initialName"
+        :initial-skill-rating="playerModalState.initialSkillRating"
+        :loading="savingPlayer"
+        @close="playerModalState.open = false"
+        @submit="handlePlayerFormSubmit"
+      />
+      <AddSavedPlayersModal
+        :open="showAddSavedToSession"
+        :saved-players="playersStore.sortedSavedPlayers"
+        :existing-session-player-names="sessionPlayers.map((p) => p.name)"
+        @close="showAddSavedToSession = false"
+        @confirm="handleAddSavedPlayersToSession"
+      />
+      <SwitchPlayersModal
+        :open="showSwitchModal"
+        :players="sessionPlayers"
+        :preselected-player-id="switchPreselectedId"
+        @close="showSwitchModal = false"
+        @confirm="handleSwitchPlayers"
+      />
+      <PlayerProfileModal
+        :open="Boolean(profilePlayer)"
+        :player="profilePlayer"
+        :match-results="activeBundle?.matchResults ?? []"
+        :matches="activeBundle?.matches ?? []"
+        :players-by-id="matchmakingStore.playersById"
+        @close="profilePlayer = null"
+      />
+      <CreateSessionModal :open="showCreateSession" @close="showCreateSession = false" />
+      <ConfirmDialog
+        :open="deleteConfirm.open"
+        title="Remove Player"
+        :message="`Are you sure you want to remove ${deleteConfirm.name}? This action cannot be undone.`"
+        confirm-label="Remove"
+        danger
+        @cancel="deleteConfirm.open = false"
+        @confirm="handleConfirmDelete"
+      />
+    </div>
   </div>
 </template>
