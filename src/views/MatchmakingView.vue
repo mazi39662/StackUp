@@ -86,6 +86,13 @@ const resultModal = ref<{
   preset: 'team_a' | 'team_b' | 'mixed'
 }>({ open: false, match: null, preset: 'team_a' })
 
+function handleOpenResultModal(payload: {
+  match: MatchRecord
+  preset: 'team_a' | 'team_b' | 'mixed'
+}) {
+  resultModal.value = { open: true, ...payload }
+}
+
 const editModal = ref<{
   open: boolean
   match: MatchRecord | null
@@ -735,10 +742,7 @@ async function handleConfirmDestructive() {
               class="rounded-3xl border border-white/15 bg-[#1b2a40] p-3.5 shadow-xl sm:rounded-[1.75rem] sm:p-4"
               @assign-next="handleAssignSingleCourt"
               @open-manual-pick="manualCourtNumber = $event"
-              @open-result-modal="
-                (payload: { match: MatchRecord; preset: 'team_a' | 'team_b' | 'mixed' }) =>
-                  (resultModal = { open: true, ...payload })
-              "
+              @open-result-modal="handleOpenResultModal"
               @rotate-partners="handleRotatePartners"
               @cancel-match="handleCancelMatch"
               @drop-player-on-slot="handleDropOnCourtSlot"
