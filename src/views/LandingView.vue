@@ -6,12 +6,10 @@ import {
   CheckCircle2,
   Cloud,
   Layers,
-  LogIn,
   Play,
   Sparkles,
   Trophy,
   UserCheck,
-  UserPlus,
   Users,
   Zap,
 } from 'lucide-vue-next'
@@ -101,7 +99,7 @@ const features = [
           </div>
           <div class="leading-tight">
             <span class="text-base font-extrabold text-[#14213D] tracking-tight block">
-              CourtStack
+              StackUp
             </span>
             <span class="text-[11px] font-medium text-slate-500 hidden sm:block">
               Pickleball Stacking Manager
@@ -111,24 +109,10 @@ const features = [
 
         <!-- Nav Actions -->
         <div class="flex items-center gap-2 sm:gap-2.5">
-          <template v-if="authStore.isAuthenticated">
-            <AppButton variant="winner" size="sm" @click="router.push('/dashboard')">
-              <span>Go to Dashboard</span>
-              <ArrowRight class="w-4 h-4" />
-            </AppButton>
-          </template>
-          <template v-else>
-            <RouterLink
-              to="/login"
-              class="px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:text-[#14213D] hover:bg-slate-100 transition-colors"
-            >
-              Log In
-            </RouterLink>
-            <AppButton variant="winner" size="sm" @click="router.push('/register')">
-              <span>Get Started</span>
-              <ArrowRight class="w-3.5 h-3.5" />
-            </AppButton>
-          </template>
+          <AppButton variant="winner" size="sm" @click="handleTryGuest">
+            <span>Start for Free</span>
+            <ArrowRight class="w-4 h-4" />
+          </AppButton>
         </div>
       </div>
     </header>
@@ -165,28 +149,11 @@ const features = [
             <div
               class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-1"
             >
-              <template v-if="authStore.isAuthenticated">
-                <AppButton variant="winner" size="lg" @click="router.push('/dashboard')">
-                  <Zap class="w-4 h-4" />
-                  <span>Open My Dashboard</span>
-                  <ArrowRight class="w-4 h-4" />
-                </AppButton>
-                <AppButton variant="outline" size="lg" @click="router.push('/matchmaking')">
-                  <span>Go to Live Courts</span>
-                </AppButton>
-              </template>
-
-              <template v-else>
-                <AppButton variant="winner" size="lg" @click="router.push('/register')">
-                  <UserPlus class="w-4 h-4" />
-                  <span>Create Free Account</span>
-                </AppButton>
-
-                <AppButton variant="outline" size="lg" @click="router.push('/login')">
-                  <LogIn class="w-4 h-4" />
-                  <span>Log In</span>
-                </AppButton>
-              </template>
+              <AppButton variant="winner" size="lg" @click="handleTryGuest">
+                <Zap class="w-4 h-4" />
+                <span>Start for Free</span>
+                <ArrowRight class="w-4 h-4" />
+              </AppButton>
             </div>
 
             <!-- Instant Guest Option -->
@@ -485,20 +452,11 @@ const features = [
                   <ArrowRight class="w-4 h-4" />
                 </AppButton>
               </template>
-              <template v-else>
-                <AppButton variant="winner" size="lg" @click="router.push('/register')">
-                  <UserPlus class="w-4 h-4" />
-                  <span>Get Started</span>
-                </AppButton>
-                <button
-                  type="button"
-                  class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors"
-                  @click="router.push('/login')"
-                >
-                  <LogIn class="w-4 h-4" />
-                  <span>Log In</span>
-                </button>
-              </template>
+              <AppButton variant="winner" size="lg" @click="handleTryGuest">
+                <Zap class="w-4 h-4" />
+                <span>Start for Free</span>
+                <ArrowRight class="w-4 h-4" />
+              </AppButton>
             </div>
           </div>
         </div>
@@ -512,15 +470,16 @@ const features = [
       >
         <div class="flex items-center gap-2 font-semibold text-slate-700">
           <Users class="w-4 h-4 text-[#16A34A]" />
-          <span>CourtStack · Pickleball Stacking Manager</span>
+          <span>StackUp · Pickleball Stacking Manager</span>
         </div>
         <div class="flex items-center gap-4 font-semibold">
-          <RouterLink to="/login" class="hover:text-[#14213D] transition-colors">
-            Log In
-          </RouterLink>
-          <RouterLink to="/register" class="hover:text-[#14213D] transition-colors">
-            Register
-          </RouterLink>
+          <button
+            type="button"
+            class="hover:text-[#14213D] transition-colors"
+            @click="handleTryGuest"
+          >
+            Start for Free
+          </button>
         </div>
       </div>
     </footer>

@@ -13,7 +13,7 @@ import {
 } from 'firebase/firestore'
 import { db, isFirebaseConfigured } from '@/services/firebase'
 import { getLocalDevPlayers, saveLocalDevPlayers } from '@/services/localStorageService'
-import type { SavedPlayer } from '@/types'
+import { DEFAULT_SKILL_RATING, type SavedPlayer } from '@/types'
 import { generateId } from '@/utils/stats'
 
 function toIso(val: unknown): string {
@@ -42,6 +42,7 @@ export async function fetchSavedPlayers(userId: string): Promise<SavedPlayer[]> 
       id: d.id,
       userId: data.userId,
       name: data.name,
+      skillRating: Number(data.skillRating ?? DEFAULT_SKILL_RATING),
       wins: Number(data.wins ?? 0),
       losses: Number(data.losses ?? 0),
       totalGames: Number(data.totalGames ?? 0),
@@ -50,8 +51,13 @@ export async function fetchSavedPlayers(userId: string): Promise<SavedPlayer[]> 
   })
 }
 
-export async function createSavedPlayer(userId: string, name: string): Promise<SavedPlayer> {
+export async function createSavedPlayer(
+  userId: string,
+  name: string,
+  skillRating = DEFAULT_SKILL_RATING,
+): Promise<SavedPlayer> {
   const cleanName = name.trim()
+  const cleanRating = Number(Math.min(6.0, Math.max(1.0, skillRating)).toFixed(2))
   const now = new Date().toISOString()
 
   if (!isFirebaseConfigured || !db) {
@@ -63,6 +69,7 @@ export async function createSavedPlayer(userId: string, name: string): Promise<S
       id: generateId('pl'),
       userId,
       name: cleanName,
+      skillRating: cleanRating,
       wins: 0,
       losses: 0,
       totalGames: 0,
@@ -78,6 +85,7 @@ export async function createSavedPlayer(userId: string, name: string): Promise<S
   await setDoc(ref, {
     userId,
     name: cleanName,
+    skillRating: cleanRating,
     wins: 0,
     losses: 0,
     totalGames: 0,
@@ -88,6 +96,7 @@ export async function createSavedPlayer(userId: string, name: string): Promise<S
     id,
     userId,
     name: cleanName,
+    skillRating: cleanRating,
     wins: 0,
     losses: 0,
     totalGames: 0,
@@ -99,20 +108,30 @@ export async function updateSavedPlayerName(
   userId: string,
   playerId: string,
   newName: string,
+  skillRating?: number,
 ): Promise<void> {
   const cleanName = newName.trim()
+  const cleanRating =
+    skillRating !== undefined
+      ? Number(Math.min(6.0, Math.max(1.0, skillRating)).toFixed(2))
+      : undefined
   if (!isFirebaseConfigured || !db) {
     const existing = getLocalDevPlayers(userId)
     const target = existing.find((p) => p.id === playerId)
     if (!target) throw new Error('Saved player not found.')
     target.name = cleanName
+    if (cleanRating !== undefined) {
+      target.skillRating = cleanRating
+    }
     saveLocalDevPlayers(userId, existing)
     return
   }
 
-  await updateDoc(doc(db, 'players', playerId), {
-    name: cleanName,
-  })
+  const updates: { name: string; skillRating?: number } = { name: cleanName }
+  if (cleanRating !== undefined) {
+    updates.skillRating = cleanRating
+  }
+  await updateDoc(doc(db, 'players', playerId), updates)
 }
 
 export async function deleteSavedPlayer(userId: string, playerId: string): Promise<void> {

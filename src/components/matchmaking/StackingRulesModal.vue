@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import AppModal from '@/components/common/AppModal.vue'
 import AppButton from '@/components/common/AppButton.vue'
-import type { StackingRules } from '@/types'
+import { MATCHMAKING_MODES, type StackingRules } from '@/types'
 
 interface Props {
   open: boolean
@@ -52,14 +52,8 @@ function handleSave() {
           v-model="draft.strategy"
           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#14213D]/20 focus:border-[#14213D]"
         >
-          <option value="standard-stack">
-            Standard Paddle Stacking (Balanced: Waiting / Winners / Losers pods)
-          </option>
-          <option value="winners-priority">
-            Winners Priority (Winners stack gets next court first)
-          </option>
-          <option value="fifo">
-            Strict First-In, First-Out (Earliest waiting players first)
+          <option v-for="mode in MATCHMAKING_MODES" :key="mode.value" :value="mode.value">
+            {{ mode.label }} — {{ mode.description }}
           </option>
         </select>
       </div>

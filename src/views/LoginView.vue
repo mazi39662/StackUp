@@ -50,7 +50,7 @@ function handleGuestMode() {
 <template>
   <AppCard class="p-6 sm:p-7">
     <div class="mb-6">
-      <h2 class="text-xl sm:text-2xl font-extrabold text-[#14213D]">Sign in to CourtStack</h2>
+      <h2 class="text-xl sm:text-2xl font-extrabold text-[#14213D]">Sign in to StackUp</h2>
       <p class="text-sm text-slate-500 mt-1">
         Access your saved players, stacking sessions, and match history.
       </p>

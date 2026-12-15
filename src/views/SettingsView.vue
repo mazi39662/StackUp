@@ -21,7 +21,7 @@ import { usePlayersStore } from '@/stores/players'
 import { useSessionsStore } from '@/stores/sessions'
 import { useOrganizerGuard } from '@/composables/useOrganizerGuard'
 import { useToast } from '@/composables/useToast'
-import { DEFAULT_STACKING_RULES, type StackingRules } from '@/types'
+import { DEFAULT_STACKING_RULES, MATCHMAKING_MODES, type StackingRules } from '@/types'
 import { validateCourtCount, validateSessionName } from '@/utils/validators'
 
 const router = useRouter()
@@ -207,11 +207,9 @@ async function handleLogout() {
             v-model="rulesDraft.strategy"
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#14213D]/20 focus:border-[#14213D]"
           >
-            <option value="standard-stack">
-              Standard Paddle Stacking (Balanced Waiting / Winners / Losers pods)
+            <option v-for="mode in MATCHMAKING_MODES" :key="mode.value" :value="mode.value">
+              {{ mode.label }}
             </option>
-            <option value="winners-priority">Winners Priority</option>
-            <option value="fifo">Strict First-In, First-Out (FIFO)</option>
           </select>
         </div>
 

@@ -19,6 +19,7 @@ import {
   saveLocalDevSessions,
 } from '@/services/localStorageService'
 import {
+  DEFAULT_SKILL_RATING,
   DEFAULT_STACKING_RULES,
   type MatchRecord,
   type MatchResultRecord,
@@ -84,6 +85,7 @@ export async function fetchUserSessions(userId: string): Promise<SessionBundle[]
             id: d.id,
             savedPlayerId: pd.savedPlayerId ?? null,
             name: pd.name,
+            skillRating: Number(pd.skillRating ?? DEFAULT_SKILL_RATING),
             isGuestPlayer: Boolean(pd.isGuestPlayer ?? false),
             wins: Number(pd.wins ?? 0),
             losses: Number(pd.losses ?? 0),
@@ -92,6 +94,7 @@ export async function fetchUserSessions(userId: string): Promise<SessionBundle[]
             currentStatus: pd.currentStatus ?? 'Waiting',
             queuePosition: Number(pd.queuePosition ?? 1),
             partnerGroupId: pd.partnerGroupId ?? null,
+            lockedPartnerId: pd.lockedPartnerId ?? null,
             createdAt: toIso(pd.createdAt),
           }
         })
@@ -192,6 +195,7 @@ export async function createSessionRecord(
     batch.set(doc(db, 'sessions', sessionId, 'players', p.id), {
       savedPlayerId: p.savedPlayerId ?? null,
       name: p.name,
+      skillRating: p.skillRating ?? DEFAULT_SKILL_RATING,
       isGuestPlayer: p.isGuestPlayer,
       wins: p.wins,
       losses: p.losses,
@@ -200,6 +204,7 @@ export async function createSessionRecord(
       currentStatus: p.currentStatus,
       queuePosition: p.queuePosition,
       partnerGroupId: p.partnerGroupId ?? null,
+      lockedPartnerId: p.lockedPartnerId ?? null,
       createdAt: serverTimestamp(),
     })
   }
@@ -253,6 +258,7 @@ export async function saveSessionPlayersBatch(
     batch.set(doc(db, 'sessions', sessionId, 'players', p.id), {
       savedPlayerId: p.savedPlayerId ?? null,
       name: p.name,
+      skillRating: p.skillRating ?? DEFAULT_SKILL_RATING,
       isGuestPlayer: p.isGuestPlayer,
       wins: p.wins,
       losses: p.losses,
@@ -261,6 +267,7 @@ export async function saveSessionPlayersBatch(
       currentStatus: p.currentStatus,
       queuePosition: p.queuePosition,
       partnerGroupId: p.partnerGroupId ?? null,
+      lockedPartnerId: p.lockedPartnerId ?? null,
       createdAt: p.createdAt,
     })
   }
@@ -304,6 +311,7 @@ export async function persistFullSessionBundle(
     batch.set(doc(db, 'sessions', sessionId, 'players', p.id), {
       savedPlayerId: p.savedPlayerId ?? null,
       name: p.name,
+      skillRating: p.skillRating ?? DEFAULT_SKILL_RATING,
       isGuestPlayer: p.isGuestPlayer,
       wins: p.wins,
       losses: p.losses,
@@ -312,6 +320,7 @@ export async function persistFullSessionBundle(
       currentStatus: p.currentStatus,
       queuePosition: p.queuePosition,
       partnerGroupId: p.partnerGroupId ?? null,
+      lockedPartnerId: p.lockedPartnerId ?? null,
       createdAt: p.createdAt,
     })
   }

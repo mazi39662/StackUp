@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/auth'
 import { usePlayersStore } from '@/stores/players'
 import { useSessionsStore } from '@/stores/sessions'
 import { useToast } from '@/composables/useToast'
-import { DEFAULT_STACKING_RULES, type StackingRules } from '@/types'
+import { DEFAULT_STACKING_RULES, MATCHMAKING_MODES, type StackingRules } from '@/types'
 import { DEMO_PLAYER_NAMES, DEMO_SESSION_DEFAULTS } from '@/utils/demoData'
 import { validateCourtCount, validatePlayerName, validateSessionName } from '@/utils/validators'
 
@@ -122,6 +122,7 @@ async function handleSubmit() {
   try {
     const initialPlayers: Array<{
       name: string
+      skillRating?: number
       savedPlayerId?: string | null
       isGuestPlayer?: boolean
     }> = []
@@ -131,6 +132,7 @@ async function handleSubmit() {
       if (sp) {
         initialPlayers.push({
           name: sp.name,
+          skillRating: sp.skillRating,
           savedPlayerId: sp.id,
           isGuestPlayer: false,
         })
@@ -303,8 +305,19 @@ async function handleSubmit() {
       <!-- Stacking Rules Quick Options -->
       <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
         <p class="text-xs font-bold uppercase tracking-wider text-slate-500">
-          Default Stacking Rules
+          Matchmaking Mode &amp; Rules
         </p>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Matchmaking Mode</label>
+          <select
+            v-model="rules.strategy"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#14213D]/20 focus:border-[#14213D]"
+          >
+            <option v-for="mode in MATCHMAKING_MODES" :key="mode.value" :value="mode.value">
+              {{ mode.label }}
+            </option>
+          </select>
+        </div>
         <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
           <input
             v-model="rules.keepWinnersTogether"

@@ -19,7 +19,7 @@ const authStore = useAuthStore()
             <Trophy class="w-6 h-6 text-white" />
           </div>
           <div>
-            <span class="text-xl font-extrabold tracking-tight block">CourtStack</span>
+            <span class="text-xl font-extrabold tracking-tight block">StackUp</span>
             <span class="text-xs text-slate-300 font-medium">Pickleball Stacking Manager</span>
           </div>
         </RouterLink>
@@ -84,7 +84,7 @@ const authStore = useAuthStore()
           <Trophy class="w-5 h-5 text-[#16A34A]" />
         </div>
         <div>
-          <span class="text-lg font-extrabold text-[#14213D] block leading-none">CourtStack</span>
+          <span class="text-lg font-extrabold text-[#14213D] block leading-none">StackUp</span>
           <span class="text-xs text-slate-500">Pickleball Stacking Manager</span>
         </div>
       </RouterLink>

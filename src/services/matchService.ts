@@ -14,11 +14,12 @@ import {
   saveLocalDevPlayers,
   saveLocalDevSessions,
 } from '@/services/localStorageService'
-import type {
-  MatchRecord,
-  MatchResultRecord,
-  SessionBundle,
-  SessionPlayer,
+import {
+  DEFAULT_SKILL_RATING,
+  type MatchRecord,
+  type MatchResultRecord,
+  type SessionBundle,
+  type SessionPlayer,
 } from '@/types'
 
 /**
@@ -373,6 +374,7 @@ function serializeSessionPlayer(p: SessionPlayer) {
   return {
     savedPlayerId: p.savedPlayerId ?? null,
     name: p.name,
+    skillRating: p.skillRating ?? DEFAULT_SKILL_RATING,
     isGuestPlayer: p.isGuestPlayer,
     wins: p.wins,
     losses: p.losses,
@@ -381,6 +383,7 @@ function serializeSessionPlayer(p: SessionPlayer) {
     currentStatus: p.currentStatus,
     queuePosition: p.queuePosition,
     partnerGroupId: p.partnerGroupId ?? null,
+    lockedPartnerId: p.lockedPartnerId ?? null,
     createdAt: p.createdAt,
   }
 }

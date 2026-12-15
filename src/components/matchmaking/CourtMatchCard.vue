@@ -10,7 +10,8 @@ import {
   X,
 } from 'lucide-vue-next'
 import AppButton from '@/components/common/AppButton.vue'
-import type { DragPayload, MatchRecord, SessionPlayer } from '@/types'
+import { calculateTeamStrength, getPlayerSkillRating } from '@/engines/matchmakingEngine'
+import type { DragPayload, MatchmakingStrategy, MatchRecord, SessionPlayer } from '@/types'
 
 interface Props {
   courtNumber: number
@@ -20,6 +21,7 @@ interface Props {
   canManage: boolean
   isPausedOrEnded: boolean
   submitting?: boolean
+  strategy?: MatchmakingStrategy
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -47,6 +49,17 @@ const dragOverSlot = ref<string | null>(null)
 
 function playerName(id: string) {
   return props.playersById[id]?.name || 'Unknown'
+}
+
+function playerRating(id: string): string {
+  return getPlayerSkillRating(props.playersById[id]).toFixed(2)
+}
+
+function teamStrength(ids: [string, string]): string {
+  const p1 = props.playersById[ids[0]]
+  const p2 = props.playersById[ids[1]]
+  if (!p1 || !p2) return '3.00'
+  return calculateTeamStrength(p1, p2).toFixed(2)
 }
 
 function playerInitials(id: string) {
@@ -164,6 +177,9 @@ function handleDrop(event: DragEvent, targetTeam: 'A' | 'B', targetSlot: 0 | 1) 
         >
           <span class="w-2 h-2 rounded-full bg-[#4ADE80]" />
           Team A
+          <span v-if="match && strategy === 'skill-based'" class="text-[#BEF264]">
+            · {{ teamStrength(match.teamAPlayerIds) }}
+          </span>
         </span>
       </div>
 
@@ -221,6 +237,9 @@ function handleDrop(event: DragEvent, targetTeam: 'A' | 'B', targetSlot: 0 | 1) 
                   </div>
                   <p class="text-xs font-bold text-slate-900 truncate leading-snug">
                     {{ playerName(pid) }}
+                  </p>
+                  <p v-if="strategy === 'skill-based'" class="text-[10px] font-semibold text-emerald-700">
+                    Skill {{ playerRating(pid) }}
                   </p>
                 </div>
               </div>
@@ -337,6 +356,9 @@ function handleDrop(event: DragEvent, targetTeam: 'A' | 'B', targetSlot: 0 | 1) 
                   <p class="text-xs font-bold text-slate-900 truncate leading-snug">
                     {{ playerName(pid) }}
                   </p>
+                  <p v-if="strategy === 'skill-based'" class="text-[10px] font-semibold text-[#14213D]/80">
+                    Skill {{ playerRating(pid) }}
+                  </p>
                 </div>
               </div>
             </template>
@@ -397,6 +419,9 @@ function handleDrop(event: DragEvent, targetTeam: 'A' | 'B', targetSlot: 0 | 1) 
         >
           <span class="w-2 h-2 rounded-full bg-sky-300" />
           Team B
+          <span v-if="match && strategy === 'skill-based'" class="text-[#BEF264]">
+            · {{ teamStrength(match.teamBPlayerIds) }}
+          </span>
         </span>
       </div>
     </div>

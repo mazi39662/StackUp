@@ -6,7 +6,6 @@ import {
   clearGuestSessionBundle,
   getGuestSessionBundle,
   hasPendingGuestSessionData,
-  isGuestFlagActive,
   setGuestFlagActive,
 } from '@/services/localStorageService'
 import type { UserProfile } from '@/types'
@@ -50,11 +49,9 @@ export const useAuthStore = defineStore('auth', () => {
           setGuestFlagActive(false)
           user.value = fbUser
           refreshPendingGuestFlag()
-        } else if (isGuestFlagActive()) {
-          user.value = { ...GUEST_USER }
-          hasPendingGuestMigration.value = false
         } else {
-          user.value = null
+          setGuestFlagActive(true)
+          user.value = { ...GUEST_USER }
           hasPendingGuestMigration.value = false
         }
 

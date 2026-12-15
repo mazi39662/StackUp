@@ -7,7 +7,7 @@ import {
   fetchSavedPlayers,
   updateSavedPlayerName,
 } from '@/services/playerService'
-import type { SavedPlayer } from '@/types'
+import { DEFAULT_SKILL_RATING, type SavedPlayer } from '@/types'
 
 export const usePlayersStore = defineStore('players', () => {
   const authStore = useAuthStore()
@@ -36,7 +36,10 @@ export const usePlayersStore = defineStore('players', () => {
     }
   }
 
-  async function addSavedPlayer(name: string): Promise<SavedPlayer> {
+  async function addSavedPlayer(
+    name: string,
+    skillRating = DEFAULT_SKILL_RATING,
+  ): Promise<SavedPlayer> {
     if (!authStore.isRegistered || !authStore.user) {
       throw new Error('Sign in with a registered account to save permanent player profiles.')
     }
@@ -46,19 +49,26 @@ export const usePlayersStore = defineStore('players', () => {
     if (existing) {
       throw new Error(`"${name.trim()}" is already in your saved players list.`)
     }
-    const created = await createSavedPlayer(authStore.user.uid, name)
+    const created = await createSavedPlayer(authStore.user.uid, name, skillRating)
     savedPlayers.value.push(created)
     return created
   }
 
-  async function renameSavedPlayer(playerId: string, newName: string) {
+  async function renameSavedPlayer(
+    playerId: string,
+    newName: string,
+    skillRating?: number,
+  ) {
     if (!authStore.isRegistered || !authStore.user) {
       throw new Error('Only registered organizers can update saved player profiles.')
     }
-    await updateSavedPlayerName(authStore.user.uid, playerId, newName)
+    await updateSavedPlayerName(authStore.user.uid, playerId, newName, skillRating)
     const target = savedPlayers.value.find((p) => p.id === playerId)
     if (target) {
       target.name = newName.trim()
+      if (skillRating !== undefined) {
+        target.skillRating = Number(Math.min(6.0, Math.max(1.0, skillRating)).toFixed(2))
+      }
     }
   }
 

@@ -12,6 +12,7 @@ import {
   getCompletedMatches,
   getOpenCourtNumbers,
   getPlayersInStack,
+  lockPartners,
   movePlayerToCourtSlot,
   movePlayerToStack,
   nudgePlayerInStack,
@@ -24,6 +25,7 @@ import {
   setPlayerInactive,
   switchTwoPlayers,
   undoLastMatchResult,
+  unlockPartner,
   type MatchmakingState,
 } from '@/engines/matchmakingEngine'
 import {
@@ -152,6 +154,7 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
 
   async function addPlayer(input: {
     name: string
+    skillRating?: number
     savedPlayerId?: string | null
     isGuestPlayer?: boolean
   }): Promise<SessionPlayer> {
@@ -507,6 +510,30 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
     }
   }
 
+  async function lockPartnerPair(playerAId: string, playerBId: string): Promise<void> {
+    const state = requireActiveOrganizerState()
+    const res = lockPartners(state, playerAId, playerBId)
+    if (res.error) throw new Error(res.error)
+
+    const nextBundle = buildUpdatedBundle(res.state)
+    sessionsStore.updateLocalActiveBundle(nextBundle)
+    if (!authStore.isGuest && authStore.user) {
+      await syncMatchmakingBoardState(authStore.user.uid, nextBundle)
+    }
+  }
+
+  async function unlockPartnerPair(playerId: string): Promise<void> {
+    const state = requireActiveOrganizerState()
+    const res = unlockPartner(state, playerId)
+    if (res.error) throw new Error(res.error)
+
+    const nextBundle = buildUpdatedBundle(res.state)
+    sessionsStore.updateLocalActiveBundle(nextBundle)
+    if (!authStore.isGuest && authStore.user) {
+      await syncMatchmakingBoardState(authStore.user.uid, nextBundle)
+    }
+  }
+
   async function resetSession(): Promise<void> {
     const state = requireActiveOrganizerState()
     const resetState = resetSessionMatchmaking(state)
@@ -556,6 +583,8 @@ export const useMatchmakingStore = defineStore('matchmaking', () => {
     nudgePlayer,
     deactivatePlayer,
     activatePlayer,
+    lockPartnerPair,
+    unlockPartnerPair,
     resetSession,
   }
 })

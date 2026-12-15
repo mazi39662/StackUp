@@ -6,9 +6,11 @@ import {
   ArrowRight,
   ArrowUp,
   Link2,
+  Lock,
   MoreHorizontal,
   UserMinus,
 } from 'lucide-vue-next'
+import { getPlayerSkillRating } from '@/engines/matchmakingEngine'
 import type { DragPayload, SessionPlayer, StackType } from '@/types'
 
 interface Props {
@@ -255,7 +257,15 @@ function hasPartnerInStack(player: SessionPlayer): boolean {
                 {{ player.name }}
               </p>
               <span
-                v-if="hasPartnerInStack(player)"
+                v-if="player.lockedPartnerId"
+                title="Locked permanent partner"
+                class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold shrink-0"
+              >
+                <Lock class="w-2.5 h-2.5" />
+                Locked
+              </span>
+              <span
+                v-else-if="hasPartnerInStack(player)"
                 title="Paired with partner"
                 class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold shrink-0"
               >
@@ -266,8 +276,14 @@ function hasPartnerInStack(player: SessionPlayer): boolean {
           </div>
         </div>
 
-        <!-- Right: Simple Record + Single Action Menu -->
+        <!-- Right: Skill Rating + Simple Record + Single Action Menu -->
         <div class="flex items-center gap-1.5 shrink-0">
+          <span
+            title="Skill rating"
+            class="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold"
+          >
+            {{ getPlayerSkillRating(player).toFixed(1) }}
+          </span>
           <span
             v-if="player.totalGames > 0"
             class="px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-bold text-slate-600"

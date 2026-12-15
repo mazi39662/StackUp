@@ -42,7 +42,7 @@ async function handleRegister() {
 
   try {
     await authStore.register(username.value, email.value, password.value)
-    toast.success('Account created!', 'Welcome to CourtStack.')
+    toast.success('Account created!', 'Welcome to StackUp.')
     router.push('/dashboard')
   } catch (err) {
     formError.value = (err as Error).message || 'Registration failed.'

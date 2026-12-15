@@ -9,7 +9,7 @@ import type {
   StackingRules,
   StackType,
 } from '@/types'
-import { DEFAULT_STACKING_RULES } from '@/types'
+import { DEFAULT_SKILL_RATING, DEFAULT_STACKING_RULES } from '@/types'
 import { generateId } from '@/utils/stats'
 
 export interface MatchmakingState {
@@ -120,15 +120,283 @@ export function stackToDefaultStatus(stack: StackType): PlayerStatus {
   }
 }
 
+export function getPlayerSkillRating(
+  player: Pick<SessionPlayer, 'skillRating'> | undefined | null,
+): number {
+  const val = player?.skillRating ?? DEFAULT_SKILL_RATING
+  return Number(val.toFixed(2))
+}
+
+export function clampSkillRating(rating: number): number {
+  return Number(Math.min(6.0, Math.max(1.0, rating)).toFixed(2))
+}
+
+export function calculateTeamStrength(
+  p1: Pick<SessionPlayer, 'skillRating'>,
+  p2: Pick<SessionPlayer, 'skillRating'>,
+): number {
+  return Number(((getPlayerSkillRating(p1) + getPlayerSkillRating(p2)) / 2).toFixed(2))
+}
+
+export function getMatchSkillDiff(
+  teamA: [Pick<SessionPlayer, 'skillRating'>, Pick<SessionPlayer, 'skillRating'>],
+  teamB: [Pick<SessionPlayer, 'skillRating'>, Pick<SessionPlayer, 'skillRating'>],
+): number {
+  return Number(
+    Math.abs(
+      calculateTeamStrength(teamA[0], teamA[1]) - calculateTeamStrength(teamB[0], teamB[1]),
+    ).toFixed(2),
+  )
+}
+
+function applyEloRatingUpdates(
+  teamA: [SessionPlayer, SessionPlayer],
+  teamB: [SessionPlayer, SessionPlayer],
+  outcomes: Record<string, PlayerMatchOutcome>,
+): void {
+  const avgA = calculateTeamStrength(teamA[0], teamA[1])
+  const avgB = calculateTeamStrength(teamB[0], teamB[1])
+  const expectedA = 1 / (1 + Math.pow(10, (avgB - avgA) * 1.5))
+  const expectedB = 1 - expectedA
+  const kFactor = 0.16
+
+  for (const player of teamA) {
+    const actual = outcomes[player.id] === 'win' ? 1 : 0
+    player.skillRating = clampSkillRating(
+      getPlayerSkillRating(player) + kFactor * (actual - expectedA),
+    )
+  }
+  for (const player of teamB) {
+    const actual = outcomes[player.id] === 'win' ? 1 : 0
+    player.skillRating = clampSkillRating(
+      getPlayerSkillRating(player) + kFactor * (actual - expectedB),
+    )
+  }
+}
+
+function buildPartnerHistory(matches: MatchRecord[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  const addPair = (id1: string, id2: string) => {
+    const key = id1 < id2 ? `${id1}::${id2}` : `${id2}::${id1}`
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  for (const m of matches) {
+    if (m.status === 'cancelled') continue
+    addPair(m.teamAPlayerIds[0], m.teamAPlayerIds[1])
+    addPair(m.teamBPlayerIds[0], m.teamBPlayerIds[1])
+  }
+  return counts
+}
+
+function getPartnerCount(counts: Map<string, number>, id1: string, id2: string): number {
+  const key = id1 < id2 ? `${id1}::${id2}` : `${id2}::${id1}`
+  return counts.get(key) ?? 0
+}
+
+function shuffleArray<T>(items: T[], rng: () => number): T[] {
+  const arr = [...items]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    const tmp = arr[i]
+    arr[i] = arr[j]
+    arr[j] = tmp
+  }
+  return arr
+}
+
+function getThreeSplits(
+  four: [SessionPlayer, SessionPlayer, SessionPlayer, SessionPlayer],
+): Array<{ teamA: [SessionPlayer, SessionPlayer]; teamB: [SessionPlayer, SessionPlayer] }> {
+  const [p0, p1, p2, p3] = four
+  return [
+    { teamA: [p0, p1], teamB: [p2, p3] },
+    { teamA: [p0, p2], teamB: [p1, p3] },
+    { teamA: [p0, p3], teamB: [p1, p2] },
+  ]
+}
+
+export interface SelectMatchOptions {
+  matches?: MatchRecord[]
+  courtNumber?: number
+  rng?: () => number
+}
+
 /**
  * Selects 4 available players and forms Team A (2) vs Team B (2)
- * respecting the configured stacking rules and partner groups.
+ * respecting the configured stacking rules, mode, and partner groups.
  */
 export function selectNextFourPlayers(
   availablePlayers: SessionPlayer[],
   rules: StackingRules = DEFAULT_STACKING_RULES,
+  options: SelectMatchOptions = {},
 ): { teamA: [SessionPlayer, SessionPlayer]; teamB: [SessionPlayer, SessionPlayer] } | null {
   if (availablePlayers.length < 4) return null
+
+  // Mode: Random Pairing — shuffle eligible players (keeping locked pairs together) and avoid repeat partners
+  if (rules.strategy === 'random-pairing') {
+    const rng = options.rng ?? Math.random
+    const partnerCounts = buildPartnerHistory(options.matches ?? [])
+    const availableById = new Map(availablePlayers.map((p) => [p.id, p]))
+
+    // Group into 2-player locked pairs and 1-player singles
+    const units: SessionPlayer[][] = []
+    const groupedIds = new Set<string>()
+
+    for (const p of availablePlayers) {
+      if (groupedIds.has(p.id)) continue
+      if (p.lockedPartnerId) {
+        const partner = availableById.get(p.lockedPartnerId)
+        if (partner && !groupedIds.has(partner.id)) {
+          units.push([p, partner])
+          groupedIds.add(p.id)
+          groupedIds.add(partner.id)
+          continue
+        }
+      }
+      units.push([p])
+      groupedIds.add(p.id)
+    }
+
+    const shuffledUnits = shuffleArray(units, rng)
+    const picked: SessionPlayer[] = []
+    const pickedIds = new Set<string>()
+    const lockedPairsPicked: Array<[SessionPlayer, SessionPlayer]> = []
+
+    for (const unit of shuffledUnits) {
+      if (picked.length >= 4) break
+      if (unit.length === 2) {
+        if (picked.length <= 2) {
+          picked.push(unit[0], unit[1])
+          pickedIds.add(unit[0].id)
+          pickedIds.add(unit[1].id)
+          lockedPairsPicked.push([unit[0], unit[1]])
+        }
+      } else {
+        picked.push(unit[0])
+        pickedIds.add(unit[0].id)
+      }
+    }
+
+    // Fallback if needed
+    if (picked.length < 4) {
+      for (const p of availablePlayers) {
+        if (picked.length >= 4) break
+        if (!pickedIds.has(p.id)) {
+          picked.push(p)
+          pickedIds.add(p.id)
+        }
+      }
+    }
+
+    if (picked.length < 4) return null
+
+    // If 2 locked pairs were picked, pit them against each other
+    if (lockedPairsPicked.length === 2) {
+      return {
+        teamA: lockedPairsPicked[0],
+        teamB: lockedPairsPicked[1],
+      }
+    }
+
+    // If 1 locked pair was picked, keep them on Team A and pair the other 2 singles on Team B
+    if (lockedPairsPicked.length === 1) {
+      const pairIds = new Set([lockedPairsPicked[0][0].id, lockedPairsPicked[0][1].id])
+      const others = picked.filter((p) => !pairIds.has(p.id))
+      return {
+        teamA: lockedPairsPicked[0],
+        teamB: [others[0], others[1]],
+      }
+    }
+
+    // 0 locked pairs: minimize repeat partners among the 3 splits (and try swapping 4th if needed)
+    let four: [SessionPlayer, SessionPlayer, SessionPlayer, SessionPlayer] = [
+      picked[0],
+      picked[1],
+      picked[2],
+      picked[3],
+    ]
+
+    const minPenaltyForFour = (
+      group: [SessionPlayer, SessionPlayer, SessionPlayer, SessionPlayer],
+    ) => {
+      let bestSplit = getThreeSplits(group)[0]
+      let bestPenalty = Number.MAX_SAFE_INTEGER
+      for (const split of getThreeSplits(group)) {
+        const penalty =
+          getPartnerCount(partnerCounts, split.teamA[0].id, split.teamA[1].id) +
+          getPartnerCount(partnerCounts, split.teamB[0].id, split.teamB[1].id)
+        if (penalty < bestPenalty) {
+          bestPenalty = penalty
+          bestSplit = split
+        }
+      }
+      return { bestSplit, bestPenalty }
+    }
+
+    let best = minPenaltyForFour(four)
+    if (best.bestPenalty > 0 && shuffledUnits.length > 4) {
+      const remainingSingles = shuffledUnits
+        .filter((u) => u.length === 1 && !pickedIds.has(u[0].id))
+        .map((u) => u[0])
+      for (const extra of remainingSingles) {
+        const candidate: [SessionPlayer, SessionPlayer, SessionPlayer, SessionPlayer] = [
+          four[0],
+          four[1],
+          four[2],
+          extra,
+        ]
+        const res = minPenaltyForFour(candidate)
+        if (res.bestPenalty < best.bestPenalty) {
+          best = res
+          four = candidate
+          if (best.bestPenalty === 0) break
+        }
+      }
+    }
+
+    return best.bestSplit
+  }
+
+  // Mode: Skill-Based Matchmaking — find closest team strength matchup
+  if (rules.strategy === 'skill-based') {
+    const pool = availablePlayers.slice(0, 12)
+    let bestMatchup: {
+      teamA: [SessionPlayer, SessionPlayer]
+      teamB: [SessionPlayer, SessionPlayer]
+    } | null = null
+    let bestScore = Number.MAX_SAFE_INTEGER
+
+    for (let i = 0; i < pool.length - 3; i++) {
+      for (let j = i + 1; j < pool.length - 2; j++) {
+        for (let k = j + 1; k < pool.length - 1; k++) {
+          for (let l = k + 1; l < pool.length; l++) {
+            const four: [SessionPlayer, SessionPlayer, SessionPlayer, SessionPlayer] = [
+              pool[i],
+              pool[j],
+              pool[k],
+              pool[l],
+            ]
+            const avgQueue =
+              (four[0].queuePosition +
+                four[1].queuePosition +
+                four[2].queuePosition +
+                four[3].queuePosition) /
+              4
+            for (const split of getThreeSplits(four)) {
+              const diff = getMatchSkillDiff(split.teamA, split.teamB)
+              const score = diff + avgQueue * 0.0001
+              if (score < bestScore) {
+                bestScore = score
+                bestMatchup = split
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return bestMatchup
+  }
 
   const byStack: Record<StackType, SessionPlayer[]> = {
     waiting: [],
@@ -138,6 +406,72 @@ export function selectNextFourPlayers(
 
   for (const player of availablePlayers) {
     byStack[player.currentStack].push(player)
+  }
+
+  // Mode: Winners Stay / Losers Rotate — winning pair stays together, next 2 challenge
+  if (rules.strategy === 'winners-stay') {
+    const availableById = new Map(availablePlayers.map((p) => [p.id, p]))
+    let stayingPair: [SessionPlayer, SessionPlayer] | null = null
+
+    // Prefer the winning pair from the most recent completed match on this specific court
+    if (options.courtNumber && options.matches) {
+      const courtCompleted = options.matches
+        .filter(
+          (m) =>
+            m.status === 'completed' &&
+            m.courtNumber === options.courtNumber &&
+            (m.winner === 'team_a' || m.winner === 'team_b'),
+        )
+        .sort((a, b) => (b.completedAt ?? b.createdAt).localeCompare(a.completedAt ?? a.createdAt))
+
+      const lastMatch = courtCompleted[0]
+      if (lastMatch) {
+        const winIds =
+          lastMatch.winner === 'team_a' ? lastMatch.teamAPlayerIds : lastMatch.teamBPlayerIds
+        const w0 = availableById.get(winIds[0])
+        const w1 = availableById.get(winIds[1])
+        if (w0 && w1 && w0.currentStack === 'winners' && w1.currentStack === 'winners') {
+          stayingPair = [w0, w1]
+        }
+      }
+    }
+
+    // Otherwise find any paired winners in the winners stack
+    if (!stayingPair) {
+      for (let i = 0; i < byStack.winners.length; i++) {
+        const w0 = byStack.winners[i]
+        if (!w0.partnerGroupId) continue
+        const w1 = byStack.winners.find(
+          (other, idx) => idx > i && other.partnerGroupId === w0.partnerGroupId,
+        )
+        if (w1) {
+          stayingPair = [w0, w1]
+          break
+        }
+      }
+    }
+
+    if (stayingPair) {
+      const stayingIds = new Set([stayingPair[0].id, stayingPair[1].id])
+      const challengersPool = [
+        ...byStack.waiting,
+        ...byStack.losers,
+        ...byStack.winners,
+      ].filter((p) => !stayingIds.has(p.id))
+
+      if (challengersPool.length >= 2) {
+        return {
+          teamA: stayingPair,
+          teamB: [challengersPool[0], challengersPool[1]],
+        }
+      }
+    }
+
+    // No staying pair yet: take first 4 eligible players
+    return {
+      teamA: [availablePlayers[0], availablePlayers[1]],
+      teamB: [availablePlayers[2], availablePlayers[3]],
+    }
   }
 
   let selected: SessionPlayer[] = []
@@ -154,7 +488,7 @@ export function selectNextFourPlayers(
       selected = pickFourRespectingPairs(orderedPool, rules)
     }
   } else {
-    // 'standard-stack' (default):
+    // 'standard-stack' (Winners & Losers Queue):
     // Prefer a full pod of 4 in waiting -> winners -> losers (so winners face winners
     // and losers face losers when 4 accumulate, while fresh waiting players never starve).
     // If multiple stacks have >= 4, pick the stack whose earliest player waited longest,
@@ -196,6 +530,7 @@ function pickFourRespectingPairs(
   const pickedIds = new Set<string>()
 
   const shouldKeepPair = (player: SessionPlayer): boolean => {
+    if (player.lockedPartnerId) return true
     if (!player.partnerGroupId) return false
     if (player.currentStack === 'winners' && rules.keepWinnersTogether) return true
     if (player.currentStack === 'losers' && rules.keepLosersTogether) return true
@@ -211,7 +546,8 @@ function pickFourRespectingPairs(
         (p) =>
           p.id !== player.id &&
           !pickedIds.has(p.id) &&
-          p.partnerGroupId === player.partnerGroupId,
+          ((player.lockedPartnerId && p.id === player.lockedPartnerId) ||
+            (player.partnerGroupId && p.partnerGroupId === player.partnerGroupId)),
       )
       if (partner && picked.length <= 2) {
         picked.push(player, partner)
@@ -248,11 +584,12 @@ function formTeamsFromFour(
   rules: StackingRules,
 ): { teamA: [SessionPlayer, SessionPlayer]; teamB: [SessionPlayer, SessionPlayer] } {
   const shouldKeep = (p: SessionPlayer) =>
-    Boolean(p.partnerGroupId) &&
-    ((p.currentStack === 'winners' && rules.keepWinnersTogether) ||
-      (p.currentStack === 'losers' && rules.keepLosersTogether))
+    Boolean(p.lockedPartnerId) ||
+    (Boolean(p.partnerGroupId) &&
+      ((p.currentStack === 'winners' && rules.keepWinnersTogether) ||
+        (p.currentStack === 'losers' && rules.keepLosersTogether)))
 
-  // Group players by active partnerGroupId
+  // Group players by lockedPartnerId or active partnerGroupId
   const pairs: SessionPlayer[][] = []
   const singles: SessionPlayer[] = []
   const used = new Set<string>()
@@ -262,7 +599,11 @@ function formTeamsFromFour(
     if (used.has(p.id)) continue
     if (shouldKeep(p)) {
       const partner = four.find(
-        (other, idx) => idx > i && !used.has(other.id) && other.partnerGroupId === p.partnerGroupId,
+        (other, idx) =>
+          idx > i &&
+          !used.has(other.id) &&
+          ((p.lockedPartnerId && other.id === p.lockedPartnerId) ||
+            (p.partnerGroupId && other.partnerGroupId === p.partnerGroupId)),
       )
       if (partner) {
         pairs.push([p, partner])
@@ -303,6 +644,7 @@ export function assignNextMatchToCourt(
   state: MatchmakingState,
   courtNumber: number,
   nowIso = new Date().toISOString(),
+  options: { rng?: () => number } = {},
 ): EngineActionResult<MatchRecord> {
   if (courtNumber < 1 || courtNumber > state.numberOfCourts) {
     return { state, error: `Court ${courtNumber} does not exist in this session.` }
@@ -323,7 +665,11 @@ export function assignNextMatchToCourt(
     }
   }
 
-  const pairing = selectNextFourPlayers(available, state.rules)
+  const pairing = selectNextFourPlayers(available, state.rules, {
+    matches: state.matches,
+    courtNumber,
+    rng: options.rng,
+  })
   if (!pairing) {
     return { state, error: 'Unable to form a valid 4-player match.' }
   }
@@ -389,6 +735,7 @@ export function createMatchOnCourt(
       wins: p.wins,
       losses: p.losses,
       totalGames: p.totalGames,
+      skillRating: getPlayerSkillRating(p),
       currentStack: p.currentStack,
       currentStatus: p.currentStatus,
       queuePosition: p.queuePosition,
@@ -577,6 +924,7 @@ export function recordMatchResult(
       wins: p.wins,
       losses: p.losses,
       totalGames: p.totalGames,
+      skillRating: getPlayerSkillRating(p),
       currentStack: p.currentStack,
       currentStatus: p.currentStatus,
       queuePosition: p.queuePosition,
@@ -587,14 +935,16 @@ export function recordMatchResult(
   const winnerIds = allFourIds.filter((id) => resolved.outcomes[id] === 'win')
   const loserIds = allFourIds.filter((id) => resolved.outcomes[id] === 'loss')
 
-  // Partner group IDs: keep winning team together if WIN-WIN & rule enabled
+  // Partner group IDs: keep winning team together if WIN-WIN & rule enabled,
+  // or always in 'winners-stay' mode. In 'winners-stay', losing pair always rotates apart.
   const isTeamWin = resolved.winner === 'team_a' || resolved.winner === 'team_b'
+  const isWinnersStay = next.rules.strategy === 'winners-stay'
   const winnersPartnerGroupId =
-    isTeamWin && next.rules.keepWinnersTogether && winnerIds.length === 2
+    isTeamWin && (next.rules.keepWinnersTogether || isWinnersStay) && winnerIds.length === 2
       ? generateId('pair')
       : null
   const losersPartnerGroupId =
-    isTeamWin && next.rules.keepLosersTogether && loserIds.length === 2
+    isTeamWin && !isWinnersStay && next.rules.keepLosersTogether && loserIds.length === 2
       ? generateId('pair')
       : null
 
@@ -641,6 +991,15 @@ export function recordMatchResult(
       createdAt: nowIso,
     })
   }
+
+  // Update skill ratings using Elo-style delta before marking match completed
+  const teamAPlayers = match.teamAPlayerIds.map(
+    (id) => next.players.find((pl) => pl.id === id)!,
+  ) as [SessionPlayer, SessionPlayer]
+  const teamBPlayers = match.teamBPlayerIds.map(
+    (id) => next.players.find((pl) => pl.id === id)!,
+  ) as [SessionPlayer, SessionPlayer]
+  applyEloRatingUpdates(teamAPlayers, teamBPlayers, resolved.outcomes)
 
   match.winner = resolved.winner
   match.playerOutcomes = resolved.outcomes
@@ -702,6 +1061,9 @@ export function undoLastMatchResult(
     }
 
     const snap = match.previousPlayerStates?.find((s) => s.playerId === id)
+    if (snap?.skillRating !== undefined) {
+      p.skillRating = snap.skillRating
+    }
     if (canRestoreToCourt) {
       p.currentStatus = 'Playing'
       if (snap) {
@@ -773,10 +1135,11 @@ export function editMatchResult(
   const allFourIds = [...match.teamAPlayerIds, ...match.teamBPlayerIds]
 
   const isTeamWin = resolved.winner === 'team_a' || resolved.winner === 'team_b'
+  const isWinnersStay = next.rules.strategy === 'winners-stay'
   const winnersPartnerGroupId =
-    isTeamWin && next.rules.keepWinnersTogether ? generateId('pair') : null
+    isTeamWin && (next.rules.keepWinnersTogether || isWinnersStay) ? generateId('pair') : null
   const losersPartnerGroupId =
-    isTeamWin && next.rules.keepLosersTogether ? generateId('pair') : null
+    isTeamWin && !isWinnersStay && next.rules.keepLosersTogether ? generateId('pair') : null
 
   for (const id of allFourIds) {
     const p = next.players.find((pl) => pl.id === id)
@@ -793,12 +1156,27 @@ export function editMatchResult(
       if (newResult === 'loss') p.losses += 1
     }
 
+    const snap = match.previousPlayerStates?.find((s) => s.playerId === id)
+    if (snap?.skillRating !== undefined) {
+      p.skillRating = snap.skillRating
+    }
+
     // Update stack/status if the player is not currently on a court or inactive
     if (!activeIds.has(id) && p.currentStatus !== 'Inactive') {
       p.currentStack = newResult === 'win' ? 'winners' : 'losers'
       p.currentStatus = newResult === 'win' ? 'Winners' : 'Losers'
       p.partnerGroupId = newResult === 'win' ? winnersPartnerGroupId : losersPartnerGroupId
     }
+  }
+
+  const teamAPlayers = match.teamAPlayerIds.map((id) => next.players.find((pl) => pl.id === id))
+  const teamBPlayers = match.teamBPlayerIds.map((id) => next.players.find((pl) => pl.id === id))
+  if (teamAPlayers[0] && teamAPlayers[1] && teamBPlayers[0] && teamBPlayers[1]) {
+    applyEloRatingUpdates(
+      teamAPlayers as [SessionPlayer, SessionPlayer],
+      teamBPlayers as [SessionPlayer, SessionPlayer],
+      resolved.outcomes,
+    )
   }
 
   match.winner = resolved.winner
@@ -1107,6 +1485,7 @@ export function addPlayerToSession(
   playerInput: {
     id?: string
     name: string
+    skillRating?: number
     savedPlayerId?: string | null
     isGuestPlayer?: boolean
   },
@@ -1129,6 +1508,7 @@ export function addPlayerToSession(
     id: playerInput.id ?? generateId('sp'),
     savedPlayerId: playerInput.savedPlayerId ?? null,
     name: trimmed,
+    skillRating: clampSkillRating(playerInput.skillRating ?? DEFAULT_SKILL_RATING),
     isGuestPlayer: playerInput.isGuestPlayer ?? true,
     wins: 0,
     losses: 0,
@@ -1137,6 +1517,7 @@ export function addPlayerToSession(
     currentStatus: 'Waiting',
     queuePosition: getNextQueuePosition(next.players),
     partnerGroupId: null,
+    lockedPartnerId: null,
     createdAt: nowIso,
   }
 
@@ -1160,7 +1541,65 @@ export function removePlayerFromSession(
   }
 
   const next = cloneState(state)
-  next.players = next.players.filter((p) => p.id !== playerId)
+  next.players = next.players
+    .filter((p) => p.id !== playerId)
+    .map((p) => (p.lockedPartnerId === playerId ? { ...p, lockedPartnerId: null } : p))
+  return { state: next }
+}
+
+/**
+ * Locks two players as permanent partners (they will always be paired together,
+ * even in Random Pairing mode, until unlocked).
+ */
+export function lockPartners(
+  state: MatchmakingState,
+  playerAId: string,
+  playerBId: string,
+): EngineActionResult {
+  if (playerAId === playerBId) {
+    return { state, error: 'Select two different players to pair together.' }
+  }
+
+  const next = cloneState(state)
+  const pA = next.players.find((p) => p.id === playerAId)
+  const pB = next.players.find((p) => p.id === playerBId)
+  if (!pA || !pB) {
+    return { state, error: 'One or both selected players were not found.' }
+  }
+
+  // Unlink any existing locked partners first so pairs remain 1-to-1
+  if (pA.lockedPartnerId) {
+    const oldPartner = next.players.find((p) => p.id === pA.lockedPartnerId)
+    if (oldPartner) oldPartner.lockedPartnerId = null
+  }
+  if (pB.lockedPartnerId) {
+    const oldPartner = next.players.find((p) => p.id === pB.lockedPartnerId)
+    if (oldPartner) oldPartner.lockedPartnerId = null
+  }
+
+  pA.lockedPartnerId = pB.id
+  pB.lockedPartnerId = pA.id
+  return { state: next }
+}
+
+/**
+ * Unlocks a player's permanent partner pairing.
+ */
+export function unlockPartner(
+  state: MatchmakingState,
+  playerId: string,
+): EngineActionResult {
+  const next = cloneState(state)
+  const p = next.players.find((pl) => pl.id === playerId)
+  if (!p) {
+    return { state, error: 'Player not found.' }
+  }
+
+  if (p.lockedPartnerId) {
+    const partner = next.players.find((pl) => pl.id === p.lockedPartnerId)
+    if (partner) partner.lockedPartnerId = null
+  }
+  p.lockedPartnerId = null
   return { state: next }
 }
 

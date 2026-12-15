@@ -3,18 +3,24 @@ import {
   addPlayerToSession,
   assignNextMatchToCourt,
   autoFillOpenCourts,
+  calculateTeamStrength,
   cancelActiveMatch,
   editMatchResult,
   getAvailablePlayers,
+  getMatchSkillDiff,
+  getPlayerSkillRating,
   getPlayersInStack,
+  lockPartners,
   movePlayerToStack,
   nudgePlayerInStack,
   recordMatchResult,
   resetSessionMatchmaking,
   rotateMatchPartners,
+  selectNextFourPlayers,
   setPlayerInactive,
   switchTwoPlayers,
   undoLastMatchResult,
+  unlockPartner,
   type MatchmakingState,
 } from './matchmakingEngine'
 import { DEFAULT_STACKING_RULES } from '@/types'
@@ -232,5 +238,136 @@ describe('matchmakingEngine', () => {
     state = resetSessionMatchmaking(state)
     expect(state.matches).toHaveLength(0)
     expect(state.currentRound).toBe(1)
+  })
+
+  it('Random Pairing shuffles eligible players and avoids repeated partners when possible', () => {
+    let state = createBaseState(4, 1)
+    state.rules = { ...state.rules, strategy: 'random-pairing' }
+
+    // First match with deterministic RNG
+    const first = assignNextMatchToCourt(state, 1, '2026-01-01T00:00:00Z', { rng: () => 0.42 })
+    expect(first.error).toBeUndefined()
+    state = first.state
+    const m1 = first.data!
+    const m1PairA = new Set(m1.teamAPlayerIds)
+    const m1PairB = new Set(m1.teamBPlayerIds)
+
+    // Complete first match
+    state = recordMatchResult(state, m1.id, { type: 'team_a' }).state
+
+    // Second match with the exact same 4 players should avoid repeating m1's partners
+    const second = assignNextMatchToCourt(state, 1, '2026-01-01T00:10:00Z', { rng: () => 0.42 })
+    expect(second.error).toBeUndefined()
+    const m2 = second.data!
+
+    const sameAsM1PairA =
+      (m1PairA.has(m2.teamAPlayerIds[0]) && m1PairA.has(m2.teamAPlayerIds[1])) ||
+      (m1PairA.has(m2.teamBPlayerIds[0]) && m1PairA.has(m2.teamBPlayerIds[1]))
+    const sameAsM1PairB =
+      (m1PairB.has(m2.teamAPlayerIds[0]) && m1PairB.has(m2.teamAPlayerIds[1])) ||
+      (m1PairB.has(m2.teamBPlayerIds[0]) && m1PairB.has(m2.teamBPlayerIds[1]))
+
+    expect(sameAsM1PairA).toBe(false)
+    expect(sameAsM1PairB).toBe(false)
+  })
+
+  it('Winners Stay / Losers Rotate keeps winning pair together and rotates losing pair out for next 2 challengers', () => {
+    let state = createBaseState(6, 1)
+    state.rules = { ...state.rules, strategy: 'winners-stay' }
+
+    // Match 1: p1+p2 vs p3+p4 (p5, p6 waiting)
+    state = assignNextMatchToCourt(state, 1).state
+    const m1 = state.matches[0]
+    expect(m1.teamAPlayerIds).toEqual(['p1', 'p2'])
+    expect(m1.teamBPlayerIds).toEqual(['p3', 'p4'])
+
+    // Team A wins: p1+p2 stay together, p3+p4 leave to losers stack
+    state = recordMatchResult(state, m1.id, { type: 'team_a' }).state
+    expect(state.players.find((p) => p.id === 'p1')!.partnerGroupId).toBeTruthy()
+    expect(state.players.find((p) => p.id === 'p1')!.partnerGroupId).toBe(
+      state.players.find((p) => p.id === 'p2')!.partnerGroupId,
+    )
+    expect(state.players.find((p) => p.id === 'p3')!.partnerGroupId).toBeNull()
+    expect(state.players.find((p) => p.id === 'p3')!.currentStack).toBe('losers')
+
+    // Match 2: p1+p2 stay on court, next 2 eligible waiting players (p5+p6) challenge
+    const nextRes = assignNextMatchToCourt(state, 1)
+    expect(nextRes.error).toBeUndefined()
+    const m2 = nextRes.data!
+    expect(m2.teamAPlayerIds).toEqual(['p1', 'p2'])
+    expect(m2.teamBPlayerIds).toEqual(['p5', 'p6'])
+  })
+
+  it('Skill-Based Matchmaking calculates team strength, picks closest matchup, and updates/undoes ratings', () => {
+    let state: MatchmakingState = {
+      sessionId: 'session_skill',
+      numberOfCourts: 1,
+      currentRound: 1,
+      rules: { ...DEFAULT_STACKING_RULES, strategy: 'skill-based' },
+      players: [],
+      matches: [],
+      matchResults: [],
+    }
+
+    state = addPlayerToSession(state, { id: 'a1', name: 'Pro 1', skillRating: 4.5 }).state
+    state = addPlayerToSession(state, { id: 'a2', name: 'Pro 2', skillRating: 4.5 }).state
+    state = addPlayerToSession(state, { id: 'b1', name: 'Beg 1', skillRating: 2.5 }).state
+    state = addPlayerToSession(state, { id: 'b2', name: 'Beg 2', skillRating: 2.5 }).state
+
+    const available = getAvailablePlayers(state.players, state.matches)
+    const pairing = selectNextFourPlayers(available, state.rules)
+    expect(pairing).not.toBeNull()
+
+    // Closest matchup pairs one Pro + one Beg on each team (3.50 vs 3.50 -> diff 0)
+    const strengthA = calculateTeamStrength(pairing!.teamA[0], pairing!.teamA[1])
+    const strengthB = calculateTeamStrength(pairing!.teamB[0], pairing!.teamB[1])
+    expect(strengthA).toBe(3.5)
+    expect(strengthB).toBe(3.5)
+    expect(getMatchSkillDiff(pairing!.teamA, pairing!.teamB)).toBe(0)
+
+    // Assign and record result -> ratings should update and undo cleanly
+    state = assignNextMatchToCourt(state, 1).state
+    const matchId = state.matches[0].id
+    const [tA1] = state.matches[0].teamAPlayerIds
+    const [tB1] = state.matches[0].teamBPlayerIds
+    const beforeA1 = getPlayerSkillRating(state.players.find((p) => p.id === tA1))
+    const beforeB1 = getPlayerSkillRating(state.players.find((p) => p.id === tB1))
+
+    state = recordMatchResult(state, matchId, { type: 'team_a' }).state
+    expect(getPlayerSkillRating(state.players.find((p) => p.id === tA1))).toBeGreaterThan(beforeA1)
+    expect(getPlayerSkillRating(state.players.find((p) => p.id === tB1))).toBeLessThan(beforeB1)
+
+    state = undoLastMatchResult(state).state
+    expect(getPlayerSkillRating(state.players.find((p) => p.id === tA1))).toBe(beforeA1)
+    expect(getPlayerSkillRating(state.players.find((p) => p.id === tB1))).toBe(beforeB1)
+  })
+
+  it('keeps locked partner pairs together in Random Pairing mode while others pair randomly', () => {
+    let state = createBaseState(6, 1)
+    state.rules = { ...state.rules, strategy: 'random-pairing' }
+
+    // Lock p1 and p2 as permanent partners
+    state = lockPartners(state, 'p1', 'p2').state
+    expect(state.players.find((p) => p.id === 'p1')!.lockedPartnerId).toBe('p2')
+    expect(state.players.find((p) => p.id === 'p2')!.lockedPartnerId).toBe('p1')
+
+    // Run multiple draws with different RNG seeds; whenever p1/p2 are drawn, they must be on the same team
+    for (const seed of [0.0, 0.25, 0.5, 0.75, 0.99]) {
+      const res = assignNextMatchToCourt(state, 1, '2026-01-01T00:00:00Z', { rng: () => seed })
+      expect(res.error).toBeUndefined()
+      const m = res.data!
+      const allIds = [...m.teamAPlayerIds, ...m.teamBPlayerIds]
+      if (allIds.includes('p1') || allIds.includes('p2')) {
+        const onSameTeam =
+          (m.teamAPlayerIds.includes('p1') && m.teamAPlayerIds.includes('p2')) ||
+          (m.teamBPlayerIds.includes('p1') && m.teamBPlayerIds.includes('p2'))
+        expect(onSameTeam).toBe(true)
+      }
+    }
+
+    // Unlocking clears both players
+    state = unlockPartner(state, 'p1').state
+    expect(state.players.find((p) => p.id === 'p1')!.lockedPartnerId).toBeNull()
+    expect(state.players.find((p) => p.id === 'p2')!.lockedPartnerId).toBeNull()
   })
 })

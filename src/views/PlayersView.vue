@@ -32,7 +32,13 @@ import { usePlayersStore } from '@/stores/players'
 import { useSessionsStore } from '@/stores/sessions'
 import { useOrganizerGuard } from '@/composables/useOrganizerGuard'
 import { useToast } from '@/composables/useToast'
-import type { LeaderboardEntry, SavedPlayer, SessionPlayer, StackType } from '@/types'
+import {
+  DEFAULT_SKILL_RATING,
+  type LeaderboardEntry,
+  type SavedPlayer,
+  type SessionPlayer,
+  type StackType,
+} from '@/types'
 import { calculateWinPercentage, formatWinPercentage } from '@/utils/stats'
 
 const router = useRouter()
@@ -58,6 +64,7 @@ const playerModalState = ref<{
   mode: 'add-session' | 'edit-session' | 'add-saved' | 'edit-saved'
   targetId?: string
   initialName?: string
+  initialSkillRating?: number
 }>({ open: false, mode: 'add-session' })
 const savingPlayer = ref(false)
 
@@ -224,7 +231,12 @@ function togglePlayerMenu(playerId: string) {
 }
 
 function openAddSessionPlayer() {
-  playerModalState.value = { open: true, mode: 'add-session', initialName: '' }
+  playerModalState.value = {
+    open: true,
+    mode: 'add-session',
+    initialName: '',
+    initialSkillRating: DEFAULT_SKILL_RATING,
+  }
 }
 
 function openEditSessionPlayer(player: SessionPlayer) {
@@ -233,11 +245,17 @@ function openEditSessionPlayer(player: SessionPlayer) {
     mode: 'edit-session',
     targetId: player.id,
     initialName: player.name,
+    initialSkillRating: player.skillRating ?? DEFAULT_SKILL_RATING,
   }
 }
 
 function openAddSavedPlayer() {
-  playerModalState.value = { open: true, mode: 'add-saved', initialName: '' }
+  playerModalState.value = {
+    open: true,
+    mode: 'add-saved',
+    initialName: '',
+    initialSkillRating: DEFAULT_SKILL_RATING,
+  }
 }
 
 function openEditSavedPlayer(player: SavedPlayer) {
@@ -246,10 +264,15 @@ function openEditSavedPlayer(player: SavedPlayer) {
     mode: 'edit-saved',
     targetId: player.id,
     initialName: player.name,
+    initialSkillRating: player.skillRating ?? DEFAULT_SKILL_RATING,
   }
 }
 
-async function handlePlayerFormSubmit(payload: { name: string; alsoSaveToRoster: boolean }) {
+async function handlePlayerFormSubmit(payload: {
+  name: string
+  skillRating: number
+  alsoSaveToRoster: boolean
+}) {
   savingPlayer.value = true
   try {
     const mode = playerModalState.value.mode
@@ -262,24 +285,33 @@ async function handlePlayerFormSubmit(payload: { name: string; alsoSaveToRoster:
         if (existing) {
           savedPlayerId = existing.id
         } else {
-          const created = await playersStore.addSavedPlayer(payload.name)
+          const created = await playersStore.addSavedPlayer(payload.name, payload.skillRating)
           savedPlayerId = created.id
         }
       }
       await matchmakingStore.addPlayer({
         name: payload.name,
+        skillRating: payload.skillRating,
         savedPlayerId,
         isGuestPlayer: !savedPlayerId,
       })
       toast.success('Player added to session', payload.name)
     } else if (mode === 'edit-session' && playerModalState.value.targetId) {
-      await sessionsStore.renameSessionPlayer(playerModalState.value.targetId, payload.name)
+      await sessionsStore.renameSessionPlayer(
+        playerModalState.value.targetId,
+        payload.name,
+        payload.skillRating,
+      )
       toast.success('Player updated', payload.name)
     } else if (mode === 'add-saved') {
-      await playersStore.addSavedPlayer(payload.name)
+      await playersStore.addSavedPlayer(payload.name, payload.skillRating)
       toast.success('Saved player created', payload.name)
     } else if (mode === 'edit-saved' && playerModalState.value.targetId) {
-      await playersStore.renameSavedPlayer(playerModalState.value.targetId, payload.name)
+      await playersStore.renameSavedPlayer(
+        playerModalState.value.targetId,
+        payload.name,
+        payload.skillRating,
+      )
       toast.success('Saved player updated', payload.name)
     }
     playerModalState.value.open = false
@@ -296,6 +328,7 @@ async function handleAddSavedPlayersToSession(chosen: SavedPlayer[]) {
     try {
       await matchmakingStore.addPlayer({
         name: sp.name,
+        skillRating: sp.skillRating,
         savedPlayerId: sp.id,
         isGuestPlayer: false,
       })
@@ -621,6 +654,12 @@ async function handleSwitchPlayers(payload: { playerAId: string; playerBId: stri
                 </span>
 
                 <span
+                  class="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold"
+                >
+                  Skill {{ (player.skillRating ?? DEFAULT_SKILL_RATING).toFixed(2) }}
+                </span>
+
+                <span
                   v-if="player.totalGames > 0"
                   class="text-[11px] font-bold text-slate-500"
                 >
@@ -836,7 +875,10 @@ async function handleSwitchPlayers(payload: { playerAId: string; playerBId: stri
               <p class="text-sm sm:text-base font-extrabold text-[#0F1D33] truncate leading-tight">
                 {{ sp.name }}
               </p>
-              <p class="text-xs font-bold text-slate-500 mt-1">
+              <p class="text-xs font-bold text-slate-500 mt-1 flex flex-wrap items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                  Skill {{ (sp.skillRating ?? DEFAULT_SKILL_RATING).toFixed(2) }}
+                </span>
                 <template v-if="sp.totalGames > 0">
                   <span class="text-[#16A34A]">{{ sp.wins }}W</span>–<span
                     class="text-[#E11D48]"
@@ -912,6 +954,7 @@ async function handleSwitchPlayers(payload: { playerAId: string; playerBId: stri
       :open="playerModalState.open"
       :mode="playerModalState.mode"
       :initial-name="playerModalState.initialName"
+      :initial-skill-rating="playerModalState.initialSkillRating"
       :loading="savingPlayer"
       @close="playerModalState.open = false"
       @submit="handlePlayerFormSubmit"

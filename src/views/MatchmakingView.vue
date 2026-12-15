@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   ArrowLeftRight,
   Edit3,
+  Lock,
   MoreHorizontal,
   Pause,
   Play,
@@ -25,6 +26,7 @@ import EditResultModal from '@/components/matchmaking/EditResultModal.vue'
 import SwitchPlayersModal from '@/components/matchmaking/SwitchPlayersModal.vue'
 import ManualMatchModal from '@/components/matchmaking/ManualMatchModal.vue'
 import StackingRulesModal from '@/components/matchmaking/StackingRulesModal.vue'
+import LockPartnersModal from '@/components/matchmaking/LockPartnersModal.vue'
 import PlayerFormModal from '@/components/players/PlayerFormModal.vue'
 import CreateSessionModal from '@/components/sessions/CreateSessionModal.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -33,7 +35,15 @@ import { usePlayersStore } from '@/stores/players'
 import { useSessionsStore } from '@/stores/sessions'
 import { useOrganizerGuard } from '@/composables/useOrganizerGuard'
 import { useToast } from '@/composables/useToast'
-import type { MatchOutcomeInput, MatchRecord, StackingRules, StackType } from '@/types'
+import {
+  getMatchmakingModeInfo,
+  MATCHMAKING_MODES,
+  type MatchmakingStrategy,
+  type MatchOutcomeInput,
+  type MatchRecord,
+  type StackingRules,
+  type StackType,
+} from '@/types'
 import { formatShortTime } from '@/utils/stats'
 
 const authStore = useAuthStore()
@@ -48,6 +58,7 @@ const showAddPlayer = ref(false)
 const showSwitchModal = ref(false)
 const switchPreselectedId = ref<string | null>(null)
 const showRulesModal = ref(false)
+const showLockPartnersModal = ref(false)
 const manualCourtNumber = ref<number | null>(null)
 const showSessionMenu = ref(false)
 const sessionMenuRef = ref<HTMLElement | null>(null)
@@ -89,6 +100,15 @@ const session = computed(() => activeBundle.value?.session ?? null)
 const isPausedOrEnded = computed(
   () => session.value?.status === 'paused' || session.value?.status === 'ended',
 )
+
+const activeModeInfo = computed(() =>
+  getMatchmakingModeInfo(session.value?.rules.strategy ?? 'standard-stack'),
+)
+
+const lockedPairsCount = computed(() => {
+  const players = activeBundle.value?.players ?? []
+  return Math.floor(players.filter((p) => Boolean(p.lockedPartnerId)).length / 2)
+})
 
 const courtNumbers = computed(() => {
   const count = session.value?.numberOfCourts ?? 0
@@ -286,7 +306,11 @@ async function handleReactivate(playerId: string) {
   }
 }
 
-async function handleAddMidSessionPlayer(payload: { name: string; alsoSaveToRoster: boolean }) {
+async function handleAddMidSessionPlayer(payload: {
+  name: string
+  skillRating: number
+  alsoSaveToRoster: boolean
+}) {
   actionLoading.value = true
   try {
     let savedPlayerId: string | null = null
@@ -295,10 +319,11 @@ async function handleAddMidSessionPlayer(payload: { name: string; alsoSaveToRost
         (p) => p.name.toLowerCase() === payload.name.toLowerCase(),
       )
       if (existing) savedPlayerId = existing.id
-      else savedPlayerId = (await playersStore.addSavedPlayer(payload.name)).id
+      else savedPlayerId = (await playersStore.addSavedPlayer(payload.name, payload.skillRating)).id
     }
     await matchmakingStore.addPlayer({
       name: payload.name,
+      skillRating: payload.skillRating,
       savedPlayerId,
       isGuestPlayer: !savedPlayerId,
     })
@@ -306,6 +331,45 @@ async function handleAddMidSessionPlayer(payload: { name: string; alsoSaveToRost
     showAddPlayer.value = false
   } catch (err) {
     toast.error('Could not add player', (err as Error).message)
+  } finally {
+    actionLoading.value = false
+  }
+}
+
+async function handleQuickModeChange(strategy: MatchmakingStrategy) {
+  if (!session.value || session.value.rules.strategy === strategy) return
+  try {
+    const nextRules: StackingRules = {
+      ...session.value.rules,
+      strategy,
+      ...(strategy === 'winners-stay' ? { keepWinnersTogether: true, keepLosersTogether: false } : {}),
+    }
+    await sessionsStore.updateSessionSettings({ rules: nextRules })
+    toast.success('Matchmaking mode updated', getMatchmakingModeInfo(strategy).label)
+  } catch (err) {
+    toast.error('Could not change mode', (err as Error).message)
+  }
+}
+
+async function handleLockPartners(payload: { playerAId: string; playerBId: string }) {
+  actionLoading.value = true
+  try {
+    await matchmakingStore.lockPartnerPair(payload.playerAId, payload.playerBId)
+    toast.success('Partners locked', 'These two players will always be paired together.')
+  } catch (err) {
+    toast.error('Could not lock partners', (err as Error).message)
+  } finally {
+    actionLoading.value = false
+  }
+}
+
+async function handleUnlockPartner(playerId: string) {
+  actionLoading.value = true
+  try {
+    await matchmakingStore.unlockPartnerPair(playerId)
+    toast.info('Partners unlocked', 'Players will now be paired normally.')
+  } catch (err) {
+    toast.error('Could not unlock partners', (err as Error).message)
   } finally {
     actionLoading.value = false
   }
@@ -601,6 +665,21 @@ async function handleConfirmDestructive() {
 
                 <button
                   type="button"
+                  :disabled="activeBundle.players.length < 2"
+                  class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 disabled:opacity-40"
+                  @click="
+                    () => {
+                      showSessionMenu = false
+                      showLockPartnersModal = true
+                    }
+                  "
+                >
+                  <Lock class="w-4 h-4 text-slate-400" />
+                  <span>Locked Partner Pairs</span>
+                </button>
+
+                <button
+                  type="button"
                   class="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5"
                   @click="
                     () => {
@@ -648,6 +727,55 @@ async function handleConfirmDestructive() {
             </div>
           </div>
         </div>
+
+        <!-- Active Matchmaking Mode Bar -->
+        <div
+          class="px-4 sm:px-5 py-2.5 bg-slate-50/90 border-t border-slate-100 rounded-b-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+        >
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span
+              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#14213D] text-[#BEF264] text-[11px] font-extrabold uppercase tracking-wider shrink-0"
+            >
+              Mode: {{ activeModeInfo.label }}
+            </span>
+            <span class="text-xs text-slate-600 truncate">
+              {{ activeModeInfo.description }}
+            </span>
+          </div>
+
+          <div v-if="isOrganizer && session.status !== 'ended'" class="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              :disabled="activeBundle.players.length < 2"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors disabled:opacity-40"
+              :class="
+                lockedPairsCount > 0
+                  ? 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+              "
+              @click="showLockPartnersModal = true"
+            >
+              <Lock class="w-3.5 h-3.5" />
+              <span>
+                {{ lockedPairsCount > 0 ? `${lockedPairsCount} Locked Pair${lockedPairsCount === 1 ? '' : 's'}` : 'Lock Pair' }}
+              </span>
+            </button>
+
+            <label for="matchmaking-mode-select" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Switch Mode
+            </label>
+            <select
+              id="matchmaking-mode-select"
+              :value="session.rules.strategy"
+              class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-[#14213D] focus:outline-none focus:ring-2 focus:ring-[#14213D]/20"
+              @change="handleQuickModeChange(($event.target as HTMLSelectElement).value as MatchmakingStrategy)"
+            >
+              <option v-for="m in MATCHMAKING_MODES" :key="m.value" :value="m.value">
+                {{ m.label }}
+              </option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <!-- MAIN SECTION: Pickleball Courts -->
@@ -675,6 +803,7 @@ async function handleConfirmDestructive() {
             :available-count="matchmakingStore.availablePlayers.length"
             :can-manage="isOrganizer && session.status !== 'ended'"
             :is-paused-or-ended="isPausedOrEnded"
+            :strategy="session.rules.strategy"
             :submitting="
               Boolean(
                 matchForCourt(courtNum) &&
@@ -923,6 +1052,16 @@ async function handleConfirmDestructive() {
       :loading="actionLoading"
       @close="showRulesModal = false"
       @save="handleSaveRules"
+    />
+
+    <LockPartnersModal
+      v-if="activeBundle"
+      :open="showLockPartnersModal"
+      :players="activeBundle.players"
+      :loading="actionLoading"
+      @close="showLockPartnersModal = false"
+      @lock="handleLockPartners"
+      @unlock="handleUnlockPartner"
     />
 
     <PlayerFormModal

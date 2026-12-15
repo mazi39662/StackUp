@@ -10,7 +10,68 @@ export type MatchWinner = 'team_a' | 'team_b' | 'mixed' | null
 
 export type PlayerMatchOutcome = 'win' | 'loss'
 
-export type MatchmakingStrategy = 'standard-stack' | 'winners-priority' | 'fifo'
+export type MatchmakingStrategy =
+  | 'standard-stack'
+  | 'random-pairing'
+  | 'winners-stay'
+  | 'skill-based'
+  | 'winners-priority'
+  | 'fifo'
+
+export interface MatchmakingModeInfo {
+  value: MatchmakingStrategy
+  label: string
+  shortLabel: string
+  description: string
+}
+
+export const MATCHMAKING_MODES: MatchmakingModeInfo[] = [
+  {
+    value: 'standard-stack',
+    label: 'Winners & Losers Queue',
+    shortLabel: 'Winners & Losers',
+    description: 'Winners play winners and losers play losers in balanced stacks.',
+  },
+  {
+    value: 'random-pairing',
+    label: 'Random Pairing',
+    shortLabel: 'Random Pairing',
+    description: 'Randomly shuffles eligible players and avoids repeat partners.',
+  },
+  {
+    value: 'winners-stay',
+    label: 'Winners Stay / Losers Rotate',
+    shortLabel: 'Winners Stay',
+    description: 'Winning pair stays together; losing pair rotates out for the next 2 challengers.',
+  },
+  {
+    value: 'skill-based',
+    label: 'Skill-Based Matchmaking',
+    shortLabel: 'Skill-Based',
+    description: 'Tracks player skill ratings and finds the closest team strength matchup.',
+  },
+  {
+    value: 'winners-priority',
+    label: 'Winners Priority',
+    shortLabel: 'Winners Priority',
+    description: 'Winners stack gets the next open court first.',
+  },
+  {
+    value: 'fifo',
+    label: 'Strict First-In, First-Out (FIFO)',
+    shortLabel: 'Strict FIFO',
+    description: 'Earliest waiting players are always selected next.',
+  },
+]
+
+export function getMatchmakingModeInfo(strategy: MatchmakingStrategy): MatchmakingModeInfo {
+  return (
+    MATCHMAKING_MODES.find((m) => m.value === strategy) ??
+    MATCHMAKING_MODES[0]
+  )
+}
+
+export const DEFAULT_SKILL_RATING = 3.0
 
 export interface StackingRules {
   keepWinnersTogether: boolean
@@ -43,6 +104,7 @@ export interface SavedPlayer {
   id: string
   userId: string
   name: string
+  skillRating?: number
   wins: number
   losses: number
   totalGames: number
@@ -56,6 +118,7 @@ export interface SessionPlayer {
   id: string
   savedPlayerId?: string | null
   name: string
+  skillRating?: number
   isGuestPlayer: boolean
   wins: number
   losses: number
@@ -64,6 +127,7 @@ export interface SessionPlayer {
   currentStatus: PlayerStatus
   queuePosition: number
   partnerGroupId?: string | null
+  lockedPartnerId?: string | null
   createdAt: string
 }
 
@@ -72,6 +136,7 @@ export interface PlayerStateSnapshot {
   wins: number
   losses: number
   totalGames: number
+  skillRating?: number
   currentStack: StackType
   currentStatus: PlayerStatus
   queuePosition: number

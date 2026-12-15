@@ -73,7 +73,7 @@ function goRegisterFromGuest() {
           <Trophy class="w-5 h-5 text-white" />
         </div>
         <div class="min-w-0">
-          <p class="text-base font-extrabold tracking-tight leading-tight">CourtStack</p>
+          <p class="text-base font-extrabold tracking-tight leading-tight">StackUp</p>
           <p class="text-[11px] text-slate-300 truncate">
             {{ activeSessionName || 'No active session' }}
           </p>
@@ -125,16 +125,6 @@ function goRegisterFromGuest() {
             <LogOut class="w-4 h-4" />
           </button>
         </div>
-
-        <button
-          v-if="authStore.isGuest"
-          type="button"
-          class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-[#16A34A] hover:bg-green-700 text-white text-xs font-semibold transition-colors"
-          @click="goRegisterFromGuest"
-        >
-          <UserPlus class="w-3.5 h-3.5" />
-          <span>Create Account to Save</span>
-        </button>
       </div>
     </aside>
 
@@ -147,7 +137,7 @@ function goRegisterFromGuest() {
           <Trophy class="w-4 h-4 text-white" />
         </div>
         <div class="min-w-0">
-          <p class="text-sm font-extrabold leading-tight truncate">CourtStack</p>
+          <p class="text-sm font-extrabold leading-tight truncate">StackUp</p>
           <p class="text-[11px] text-slate-300 truncate">
             {{ activeSessionName || (authStore.isGuest ? 'Guest Mode' : authStore.user?.username) }}
           </p>

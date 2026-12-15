@@ -16,6 +16,7 @@ import {
   updateSessionMeta,
 } from '@/services/sessionService'
 import {
+  DEFAULT_SKILL_RATING,
   DEFAULT_STACKING_RULES,
   type SessionBundle,
   type SessionPlayer,
@@ -103,6 +104,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     rules?: StackingRules
     initialPlayers?: Array<{
       name: string
+      skillRating?: number
       savedPlayerId?: string | null
       isGuestPlayer?: boolean
     }>
@@ -116,6 +118,9 @@ export const useSessionsStore = defineStore('sessions', () => {
       id: generateId('sp'),
       savedPlayerId: p.savedPlayerId ?? null,
       name: p.name.trim(),
+      skillRating: Number(
+        Math.min(6.0, Math.max(1.0, p.skillRating ?? DEFAULT_SKILL_RATING)).toFixed(2),
+      ),
       isGuestPlayer: p.isGuestPlayer ?? true,
       wins: 0,
       losses: 0,
@@ -249,7 +254,11 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
-  async function renameSessionPlayer(playerId: string, newName: string) {
+  async function renameSessionPlayer(
+    playerId: string,
+    newName: string,
+    skillRating?: number,
+  ) {
     assertOrganizer()
     const bundle = activeBundle.value!
     const clean = newName.trim()
@@ -259,8 +268,18 @@ export const useSessionsStore = defineStore('sessions', () => {
     if (duplicate) {
       throw new Error(`A player named "${clean}" already exists in this session.`)
     }
+    const cleanRating =
+      skillRating !== undefined
+        ? Number(Math.min(6.0, Math.max(1.0, skillRating)).toFixed(2))
+        : undefined
     const updatedPlayers = bundle.players.map((p) =>
-      p.id === playerId ? { ...p, name: clean } : p,
+      p.id === playerId
+        ? {
+            ...p,
+            name: clean,
+            ...(cleanRating !== undefined ? { skillRating: cleanRating } : {}),
+          }
+        : p,
     )
     const updated: SessionBundle = { ...bundle, players: updatedPlayers }
     updateLocalActiveBundle(updated)

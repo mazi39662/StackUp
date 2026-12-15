@@ -3,27 +3,31 @@ import { ref, watch } from 'vue'
 import AppModal from '@/components/common/AppModal.vue'
 import AppButton from '@/components/common/AppButton.vue'
 import { useAuthStore } from '@/stores/auth'
+import { DEFAULT_SKILL_RATING } from '@/types'
 import { validatePlayerName } from '@/utils/validators'
 
 interface Props {
   open: boolean
   mode: 'add-session' | 'edit-session' | 'add-saved' | 'edit-saved'
   initialName?: string
+  initialSkillRating?: number
   loading?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   initialName: '',
+  initialSkillRating: DEFAULT_SKILL_RATING,
   loading: false,
 })
 
 const emit = defineEmits<{
   close: []
-  submit: [payload: { name: string; alsoSaveToRoster: boolean }]
+  submit: [payload: { name: string; skillRating: number; alsoSaveToRoster: boolean }]
 }>()
 
 const authStore = useAuthStore()
 const name = ref('')
+const skillRating = ref(DEFAULT_SKILL_RATING)
 const alsoSaveToRoster = ref(false)
 const error = ref('')
 
@@ -32,6 +36,7 @@ watch(
   (isOpen) => {
     if (isOpen) {
       name.value = props.initialName || ''
+      skillRating.value = props.initialSkillRating ?? DEFAULT_SKILL_RATING
       alsoSaveToRoster.value = props.mode === 'add-session' && authStore.isRegistered
       error.value = ''
     }
@@ -51,9 +56,13 @@ function handleSubmit() {
     error.value = res.error || 'Invalid name.'
     return
   }
+  const clampedRating = Number(
+    Math.min(6.0, Math.max(1.0, Number(skillRating.value) || DEFAULT_SKILL_RATING)).toFixed(2),
+  )
   error.value = ''
   emit('submit', {
     name: name.value.trim(),
+    skillRating: clampedRating,
     alsoSaveToRoster: alsoSaveToRoster.value,
   })
 }
@@ -78,6 +87,23 @@ function handleSubmit() {
           placeholder="e.g., Jordan Brooks"
           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#14213D]/20 focus:border-[#14213D]"
         />
+      </div>
+
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+          Skill Rating (1.0 – 6.0)
+        </label>
+        <input
+          v-model.number="skillRating"
+          type="number"
+          min="1"
+          max="6"
+          step="0.25"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#14213D]/20 focus:border-[#14213D]"
+        />
+        <p class="text-[11px] text-slate-500 mt-1">
+          Used for Skill-Based Matchmaking (default 3.0). Updates automatically after matches.
+        </p>
       </div>
 
       <label

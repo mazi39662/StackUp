@@ -224,7 +224,7 @@ function handleSelectLeaderboardEntry(entry: LeaderboardEntry) {
           Start your first open play
         </h2>
         <p class="text-sm text-slate-600 mt-1.5 max-w-sm mx-auto">
-          Pick how many courts you have, drop in your players, and let CourtStack handle the paddle
+          Pick how many courts you have, drop in your players, and let StackUp handle the paddle
           racks.
         </p>
 
