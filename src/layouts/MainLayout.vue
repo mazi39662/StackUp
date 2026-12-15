@@ -104,7 +104,7 @@ function goRegisterFromGuest() {
           class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/30 text-[11px] text-amber-200"
         >
           <HardDrive class="w-3.5 h-3.5 shrink-0" />
-          <span>Local Dev Mode</span>
+          <span>Stored Locally</span>
         </div>
 
         <div class="flex items-center justify-between gap-2">
@@ -125,7 +125,9 @@ function goRegisterFromGuest() {
             <LogOut class="w-4 h-4" />
           </button>
         </div>
+        <p class="text-xs text-slate-500 truncate">Developed by: Franz Ocubillo</p>
       </div>
+      
     </aside>
 
     <!-- Mobile Top Header -->
@@ -162,29 +164,15 @@ function goRegisterFromGuest() {
         >
           <LogOut class="w-4 h-4" />
         </button>
+        
       </div>
+      
     </header>
 
     <!-- Main Content Area -->
     <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
       <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-8">
-        <!-- Guest Mode Notice -->
-        <div
-          v-if="authStore.isGuest"
-          class="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-amber-900"
-        >
-          <div>
-            <span class="font-bold">Guest Mode:</span> Your session is stored temporarily in this
-            browser. Create an account anytime to save your players and history permanently.
-          </div>
-          <button
-            type="button"
-            class="font-semibold text-[#14213D] underline hover:no-underline whitespace-nowrap"
-            @click="goRegisterFromGuest"
-          >
-            Register &amp; Save Data →
-          </button>
-        </div>
+      
 
         <!-- Pending Guest Data Migration Banner -->
         <GuestMigrationBanner v-if="authStore.hasPendingGuestMigration" class="mb-4" />
@@ -215,5 +203,6 @@ function goRegisterFromGuest() {
         </RouterLink>
       </div>
     </nav>
+   
   </div>
 </template>

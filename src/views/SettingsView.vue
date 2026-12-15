@@ -1,33 +1,26 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import {
-  Cloud,
-  HardDrive,
-  LogOut,
+
   RotateCcw,
   Save,
   ShieldCheck,
   Square,
-  UserPlus,
+ 
 } from 'lucide-vue-next'
 import AppCard from '@/components/common/AppCard.vue'
 import AppButton from '@/components/common/AppButton.vue'
 import AppBadge from '@/components/common/AppBadge.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import { useAuthStore } from '@/stores/auth'
 import { useMatchmakingStore } from '@/stores/matchmaking'
-import { usePlayersStore } from '@/stores/players'
 import { useSessionsStore } from '@/stores/sessions'
 import { useOrganizerGuard } from '@/composables/useOrganizerGuard'
 import { useToast } from '@/composables/useToast'
 import { DEFAULT_STACKING_RULES, MATCHMAKING_MODES, type StackingRules } from '@/types'
 import { validateCourtCount, validateSessionName } from '@/utils/validators'
 
-const router = useRouter()
-const authStore = useAuthStore()
+
 const sessionsStore = useSessionsStore()
-const playersStore = usePlayersStore()
 const matchmakingStore = useMatchmakingStore()
 const { isOrganizer } = useOrganizerGuard()
 const toast = useToast()
@@ -96,12 +89,7 @@ async function handleConfirmDestructive() {
   }
 }
 
-async function handleLogout() {
-  await authStore.logout()
-  sessionsStore.clear()
-  playersStore.clear()
-  router.push('/login')
-}
+
 </script>
 
 <template>
@@ -113,49 +101,7 @@ async function handleLogout() {
       </p>
     </div>
 
-    <!-- Account & Backend Status -->
-    <AppCard>
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div class="space-y-1">
-          <div class="flex items-center gap-2">
-            <h2 class="text-base font-bold text-[#14213D]">Account &amp; Storage</h2>
-            <AppBadge :variant="authStore.isGuest ? 'waiting' : 'winner'">
-              {{ authStore.isGuest ? 'Guest Mode' : 'Registered Organizer' }}
-            </AppBadge>
-          </div>
-          <p class="text-sm text-slate-700 font-medium">
-            {{ authStore.user?.username }} · {{ authStore.user?.email }}
-          </p>
-          <p class="text-xs text-slate-500 flex items-center gap-1.5">
-            <Cloud v-if="authStore.firebaseEnabled" class="w-3.5 h-3.5 text-[#16A34A]" />
-            <HardDrive v-else class="w-3.5 h-3.5 text-amber-600" />
-            <span v-if="authStore.firebaseEnabled">
-              Connected to Firebase Authentication &amp; Cloud Firestore.
-            </span>
-            <span v-else>
-              Running in Local Development Mode (browser storage). Configure Firebase env vars in
-              <code>.env</code> to enable cloud sync.
-            </span>
-          </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <AppButton
-            v-if="authStore.isGuest"
-            variant="winner"
-            size="sm"
-            @click="router.push('/register')"
-          >
-            <UserPlus class="w-4 h-4" />
-            <span>Create Account &amp; Save Data</span>
-          </AppButton>
-          <AppButton variant="outline" size="sm" @click="handleLogout">
-            <LogOut class="w-4 h-4" />
-            <span>Sign Out</span>
-          </AppButton>
-        </div>
-      </div>
-    </AppCard>
+ 
 
     <!-- Active Session Settings -->
     <AppCard v-if="activeSession && isOrganizer">
